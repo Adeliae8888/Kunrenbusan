@@ -1,0 +1,261 @@
+<script id="v31Patch">
+/* ===== ScheduleBoard v3.1 =====
+1) 生産計画管理（seisan-keikaku）の「翌日計画」
+   生産計画管理が localStorage "ScheduleBoard.productionPlan.v1" に置いた（または書き出した .json の）行を、
+   中の日付（date）がボードの日付と同じときだけ、各ピリオドの見出しの下に「🛫 生産計画」として出す。
+   押すと、空いた行に ETD・ACFT など（ファイルに書かれた列名の列）を入れる。人（F/C・R/C）の列は触らない。
+   自動では入れない。同じ値の行がすでに表にあれば、その分は入れない（二度押しで重ならない）。
+   別のPCで作ったファイルは読み込んで "ScheduleBoard.productionPlan.file.v1" に置き、保存日時の新しいほうを使う。
+   ファイル形式：{format:'seisan-keikaku-dayplan', ver:1, app, savedAt, date:'YYYY-MM-DD',
+                 rows:[{slot:'1st'|'2nd'|'3rd'|'4th', period, src, n, k, cells:{列名:値}}]}
+   このパッチは前の関数を包むだけで、元の行は直していない（版の数字の4か所を除く）。 */
+const V31_KEY='ScheduleBoard.productionPlan.v1';
+const V31_FILE_KEY='ScheduleBoard.productionPlan.file.v1';
+const V31_HIDE_KEY='ScheduleBoard.v31.hidePlan';
+const V31_FORMAT='seisan-keikaku-dayplan';
+const V31_PEOPLE=['F/C','R/C','C/S'];
+let v31Plan={rows:[],date:'',src:'',savedAt:'',app:'',fileName:'',sig:''};
+function v31ReadKey(k){
+    try{const s=localStorage.getItem(k);if(!s)return null;const o=JSON.parse(s);return o&&o.format===V31_FORMAT&&Array.isArray(o.rows)?o:null;}catch(_){return null;}
+}
+function v31ValidRow(r){return Boolean(r&&typeof r==='object'&&V30_SLOTS.includes(r.slot)&&r.cells&&typeof r.cells==='object'&&Object.keys(r.cells).length);}
+function v31Load(){
+    const c=[[v31ReadKey(V31_KEY),'このPCの生産計画管理'],[v31ReadKey(V31_FILE_KEY),'読み込んだファイル']]
+        .filter(x=>x[0]).sort((a,b)=>String(b[0].savedAt||'').localeCompare(String(a[0].savedAt||'')));
+    const p=c[0];
+    v31Plan=p?{rows:p[0].rows.filter(v31ValidRow).map((r,i)=>Object.assign({},r,{_i:i})),date:String(p[0].date||''),src:p[1],savedAt:String(p[0].savedAt||''),app:String(p[0].app||''),
+        fileName:p[1]==='読み込んだファイル'?String(p[0].fileName||''):''}:{rows:[],date:'',src:'',savedAt:'',app:'',fileName:''};
+    v31Plan.sig=`${v31Plan.src}|${v31Plan.savedAt}|${v31Plan.rows.length}`;
+    return v31Plan;
+}
+function v31Hidden(){try{return localStorage.getItem(V31_HIDE_KEY)==='1';}catch(_){return false;}}
+function v31SetHidden(v){try{localStorage.setItem(V31_HIDE_KEY,v?'1':'0');}catch(_){}}
+/** ボードの日付の行（ピリオドを指定するとそのピリオドだけ） */
+function v31RowsFor(date,slot){
+    if(!date||v31Plan.date!==date)return [];
+    return v31Plan.rows.filter(r=>!slot||r.slot===slot).sort((a,b)=>V30_SLOTS.indexOf(a.slot)-V30_SLOTS.indexOf(b.slot)||a._i-b._i);
+}
+/** 入れる列（ボードにある列だけ。人の列は除く） */
+function v31Targets(r){
+    const out=[],miss=[];
+    Object.entries(r.cells||{}).forEach(([name,v])=>{
+        const val=String(v??'').trim();if(!val)return;
+        if(V31_PEOPLE.includes(name)){miss.push(name);return;}
+        const c=v30Col(name);if(c)out.push({c,val,name});else miss.push(name);
+    });
+    return {out,miss};
+}
+/** 表の行 row が、この計画行と同じ値か（ボードにある列の値がすべて同じ） */
+function v31Match(r,slot,row){
+    const t=v31Targets(r).out;if(!t.length)return false;
+    return t.every(x=>v30CellText(slot,x.c,row)===x.val);
+}
+/** 計画行ごとに「表に入っているか」。同じ値の行が複数あるときは、表にある数だけ入っている扱い */
+function v31DoneMap(list){
+    const res=new Map(),used=new Set();
+    list.forEach(r=>{
+        const rows=v30RowCount(r.slot);let hit=-1;
+        for(let i=0;i<rows;i++){const k=r.slot+'|'+i;if(used.has(k))continue;if(v31Match(r,r.slot,i)){hit=i;used.add(k);break;}}
+        res.set(r,hit>=0);
+    });
+    return res;
+}
+/** 計画行を表へ入れる。空いた行（どの列も空）の先頭に入れ、足りなければ行を足す。入れた行の数を返す */
+function v31Insert(list){
+    if(!v30CanEdit()){v30Toast('閲覧のみのため、生産計画を表に入れられません（編集者が入れてください）。','warn');return 0;}
+    let n=0;const miss=new Set();
+    list.forEach(r=>{
+        const t=v31Targets(r);t.miss.forEach(m=>miss.add(m));
+        if(!t.out.length)return;
+        const slot=r.slot;let rows=v30RowCount(slot),i=0;
+        while(i<rows&&scheduleRowHasData(slot,i))i++;
+        if(i>=rows)data.scheduleRowCounts[slot]=i+1;
+        t.out.forEach(x=>assignMemberToCell(x.val,slot,x.c.task,x.c.i,i,x.c.col,false,false,true,false));
+        growScheduleRowsIfNeeded(slot,i);
+        n++;
+    });
+    if(n){
+        renderAll();
+        v30Toast(`生産計画を表に入れました（${n}行）`+(miss.size?`。ボードに無い列・人の列は入れていません：${[...miss].join('・')}`:''),miss.size?'warn':'ok');
+    }else if(miss.size){
+        v30Toast(`入れられる列がありませんでした（ボードに無い列：${[...miss].join('・')}）`,'warn');
+    }
+    return n;
+}
+function v31Left(slot){const list=v31RowsFor(v30BoardDate(),slot),d=v31DoneMap(v31RowsFor(v30BoardDate()));return list.filter(r=>!d.get(r));}
+function v31Label(r){
+    const c=r.cells||{};const main=[c.ETD,c.ACFT].filter(Boolean).join(' ');
+    return main||Object.values(c).filter(Boolean).join(' ');
+}
+function v31ChipHtml(r,done){
+    const tip=[`${r.period||''} → ${r.slot}`,...Object.entries(r.cells||{}).map(([k,v])=>`${k}：${v}`),r.n>1?`${r.n}機のうち ${r.k}機目`:'',done?'表に入っています':'押すと表に入れます'].filter(Boolean).join('\n');
+    return `<button type="button" class="v31-chip${done?' done':''}" data-i="${r._i}" title="${sbEsc(tip)}"${done?' aria-disabled="true"':''}>`
+        +`${done?'<span class="ok">✓</span>':''}<b>${sbEsc(v31Label(r))}</b>${r.n>1?` <small>${r.k}/${r.n}</small>`:''}</button>`;
+}
+/** 各ピリオドの見出しの下に帯を出す（下書きの帯の後） */
+function v31Decorate(){
+    try{v31EnsureButton();}catch(_){}
+    document.querySelectorAll('.v31-plan').forEach(el=>el.remove());
+    if(v31Hidden())return;
+    const date=v30BoardDate();
+    const all=v31RowsFor(date);if(!all.length)return;
+    const done=v31DoneMap(all);
+    document.querySelectorAll('.timeslot-section[data-time-slot]').forEach(section=>{
+        const slot=section.dataset.timeSlot;
+        const list=all.filter(r=>r.slot===slot);if(!list.length)return;
+        const left=list.filter(r=>!done.get(r)).length;
+        const bar=document.createElement('div');
+        bar.className='v31-plan'+(left?'':' all-done');bar.dataset.slot=slot;
+        bar.innerHTML=`<button type="button" class="v31-h" title="生産計画管理の翌日計画。押すと表に入ります（自動では入りません）。ここを押すと一覧">🛫 生産計画</button>`
+            +list.map(r=>v31ChipHtml(r,done.get(r))).join('')
+            +(left>1?`<button type="button" class="v31-all">まとめて入れる（${left}）</button>`:'')
+            +(left?'':'<span class="v31-done">すべて表に入っています</span>');
+        bar.addEventListener('click',ev=>{
+            if(ev.target.closest('.v31-h')){v31OpenDialog();return;}
+            const chip=ev.target.closest('.v31-chip');
+            if(chip){if(chip.classList.contains('done'))return;const r=list.find(x=>String(x._i)===chip.dataset.i);if(r)v31Insert([r]);return;}
+            if(ev.target.closest('.v31-all'))v31Insert(v31Left(slot));
+        });
+        const anchor=section.querySelector(':scope > .v30-draft')||section.querySelector(':scope > .row-edit-band')||section.querySelector(':scope > .timeslot-header-bar');
+        if(anchor)anchor.after(bar);else section.prepend(bar);
+    });
+}
+const _v31_renderTimeslotsV11=renderTimeslotsV11;
+renderTimeslotsV11=function(){
+    const r=_v31_renderTimeslotsV11.apply(this,arguments);
+    try{v31Decorate();}catch(e){console.warn('v3.1 plan',e);}
+    return r;
+};
+function v31ImportFile(file){
+    file.text().then(t=>{
+        const o=JSON.parse(t);
+        if(!o||o.format!==V31_FORMAT||!Array.isArray(o.rows))throw new Error('生産計画管理の翌日計画ファイルではないようです。');
+        o.fileName=file.name;
+        try{localStorage.setItem(V31_FILE_KEY,JSON.stringify(o));}catch(e){throw new Error('このPCに置けませんでした（ブラウザの保存領域）。');}
+        v31Refresh(true);
+        v30Toast(`生産計画のファイルを読みました：${file.name}（${o.date||'日付なし'}・${o.rows.length}行）`,'ok');
+        v31OpenDialog();
+    }).catch(e=>alert(`ファイルを読めませんでした：${e.message}`));
+}
+function v31OpenDialog(){
+    v31Load();
+    document.getElementById('v31Dialog')?.remove();
+    const dlg=document.createElement('dialog');dlg.id='v31Dialog';
+    const date=v30BoardDate(),list=v31RowsFor(date),done=v31DoneMap(list);
+    const label=s=>s==='4th'?String(data.fourthPeriod||'NGT'):s;
+    const cols=[...new Set(list.flatMap(r=>Object.keys(r.cells||{})))];
+    const rows=list.map(r=>`<tr><td>${sbEsc(label(r.slot))}</td>${cols.map(c=>`<td>${sbEsc(r.cells[c]||'')}</td>`).join('')}<td>${r.n>1?`${r.k}/${r.n}`:''}</td><td>${done.get(r)?'✓ 入っています':'未'}</td></tr>`).join('');
+    const hasFile=Boolean(v31ReadKey(V31_FILE_KEY));
+    const other=v31Plan.rows.length&&v31Plan.date!==date;
+    dlg.innerHTML=`<div class="h">🛫 生産計画（翌日計画）</div><div class="b">
+        <div>読んでいる計画：<b>${sbEsc(v31Plan.src||'なし')}</b>${v31Plan.fileName?`（${sbEsc(v31Plan.fileName)}）`:''}${v31Plan.savedAt?`　保存 ${sbEsc(v134Fmt(v31Plan.savedAt))}`:''}${v31Plan.date?`　<b>${sbEsc(v31Plan.date)}</b> 用・${v31Plan.rows.length}行`:''}</div>
+        ${other?`<div class="v31-sub" style="color:#b45309">この計画は ${sbEsc(v31Plan.date)} 用です。ボードの日付（${sbEsc(date)}）と違うため、表には出していません。</div>`:''}
+        <h4>${sbEsc(formatJapaneseDate(currentOperationDate))} の生産計画（${list.length}行）</h4>
+        ${list.length?`<table><tr><th>ピリオド</th>${cols.map(c=>`<th>${sbEsc(c)}</th>`).join('')}<th>機</th><th>表</th></tr>${rows}</table>`:'<div class="v31-sub">この日の生産計画はありません。</div>'}
+        <label class="v31-chk"><input type="checkbox" id="v31Show" ${v31Hidden()?'':'checked'}> ボードに生産計画を出す</label>
+        <details><summary>使い方</summary><ol>
+          <li>生産計画管理の週間計画で「翌日計画を書き出す」を押すと、このPCに計画が置かれ、同じ日付のボードの各ピリオドに「🛫 生産計画」が出ます（同じブラウザで開いたとき）。</li>
+          <li>行を押すと、空いた行の ETD・ACFT などに入ります。「まとめて入れる」でそのピリオドの全部。人（F/C・R/C）の欄には入れません。自動では入りません。</li>
+          <li>どの列に入れるかは、生産計画管理の「連携設定」で決めます。ボードに無い列名の値は入れません。</li>
+          <li>別のPCで書き出したファイルは、下の「ファイルを読む」で読みます。このPCの計画と保存日時の新しいほうを使います。何日用かはファイルの中の日付で判断します。</li>
+        </ol></details></div>
+        <div class="a"><button type="button" data-act="file">ファイルを読む…</button>${hasFile?' <button type="button" data-act="unfile">読み込んだファイルを外す</button>':''}
+          ${list.some(r=>!done.get(r))?' <button type="button" data-act="all">この日の生産計画を全部入れる</button>':''}
+          <span style="flex:1"></span><button type="button" class="btn-primary" data-act="close">閉じる</button></div>
+        <input type="file" accept=".json,application/json" hidden id="v31File">`;
+    document.body.appendChild(dlg);
+    const close=()=>{dlg.close();dlg.remove();};
+    dlg.querySelector('[data-act="close"]').onclick=close;
+    dlg.addEventListener('cancel',e=>{e.preventDefault();close();});
+    dlg.querySelector('#v31Show').onchange=e=>{v31SetHidden(!e.target.checked);renderAll();};
+    dlg.querySelector('[data-act="file"]').onclick=()=>dlg.querySelector('#v31File').click();
+    dlg.querySelector('#v31File').onchange=e=>{const f=e.target.files[0];if(f){close();v31ImportFile(f);}};
+    const uf=dlg.querySelector('[data-act="unfile"]');
+    if(uf)uf.onclick=()=>{try{localStorage.removeItem(V31_FILE_KEY);}catch(_){}close();v31Refresh(true);v31OpenDialog();};
+    const all=dlg.querySelector('[data-act="all"]');
+    if(all)all.onclick=()=>{close();v31Insert(v31Left());};
+    dlg.showModal();
+}
+function v31EnsureButton(){
+    const bar=document.getElementById('scheduleTabsBar');if(!bar)return;
+    let b=bar.querySelector('.v31-tabbtn');
+    if(!b){b=document.createElement('button');b.type='button';b.className='schedule-tab-action-button v31-tabbtn';
+        b.title='生産計画管理の翌日計画：この日の一覧・ファイルの読み込み・ボードに出すかどうか';b.addEventListener('click',v31OpenDialog);}
+    const n=v31RowsFor(v30BoardDate()).length;
+    b.textContent=`🛫 生産計画${n?`（この日 ${n}行）`:''}`;
+    bar.appendChild(b);
+}
+const _v31_renderScheduleTabs=renderScheduleTabs;
+renderScheduleTabs=function(){
+    const r=_v31_renderScheduleTabs.apply(this,arguments);
+    try{v31EnsureButton();}catch(e){console.warn('v3.1 tab button',e);}
+    return r;
+};
+let v31Pending=false;
+function v31Refresh(force){
+    const before=v31Plan.sig;v31Load();
+    if(!force&&before===v31Plan.sig)return;
+    const a=document.activeElement;
+    if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.closest('#timeslotsContainer,#scheduleTable')){v31Pending=true;return;}
+    v31Pending=false;
+    try{renderAll();}catch(e){console.warn('v3.1 plan refresh',e);}
+}
+window.addEventListener('storage',e=>{if(e.key===V31_KEY||e.key===V31_FILE_KEY||e.key===null)v31Refresh(false);});
+window.addEventListener('focus',()=>v31Refresh(false));
+document.addEventListener('focusout',()=>{if(v31Pending)setTimeout(()=>v31Refresh(true),0);});
+v31Load();
+(function(){
+    const st=document.createElement('style');st.id='v31Style';
+    st.textContent=`
+.v31-plan{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:3px 0 4px;padding:3px 6px;border:1px dashed #2f6db5;border-radius:6px;background:#eef5ff;font-size:12px;line-height:1.3}
+.v31-plan.all-done{border-color:#b7c3ce;background:#f6f8fa;opacity:.8}
+.v31-h{font-family:inherit;font-weight:700;font-size:12px;line-height:1.3;color:#1d4f8a;margin-right:2px;white-space:nowrap;border:0;background:none;padding:0 2px;cursor:pointer}
+.v31-h:hover{text-decoration:underline}
+.v31-tabbtn{margin-left:8px}
+.v31-chip{display:inline-flex;align-items:baseline;gap:3px;border:1px solid #7aa7dc;background:#fff;border-radius:999px;padding:1px 9px;cursor:pointer;font-size:12px;color:#222;white-space:nowrap}
+.v31-chip:hover{background:#dcebff}
+.v31-chip b{font-family:Consolas,monospace}
+.v31-chip small{color:#555}
+.v31-chip.done{cursor:default;background:#eef5ef;border-color:#9cc7a6;color:#3f6b4a}
+.v31-chip.done .ok{color:#2e7d4f;font-weight:700;margin-right:2px}
+.v31-all{border:1px solid #2f6db5;background:#cfe2ff;border-radius:6px;padding:1px 8px;font-size:12px;cursor:pointer}
+.v31-done{color:#5b6b7a}
+body.sb-print .v31-plan,body.placeholder-mode .v31-plan{display:none!important}
+@media print{.v31-plan{display:none!important}}
+#v31Dialog{border:1px solid #bbb;border-radius:10px;padding:0;min-width:560px;max-width:880px}
+#v31Dialog .h{padding:10px 14px;font-weight:700;border-bottom:1px solid #ddd;background:#f6f8fa}
+#v31Dialog .b{padding:10px 14px;font-size:13px;max-height:62vh;overflow:auto}
+#v31Dialog h4{margin:12px 0 4px;font-size:13px}
+#v31Dialog table{border-collapse:collapse;width:100%;font-size:12px}
+#v31Dialog th,#v31Dialog td{border:1px solid #ddd;padding:3px 6px;text-align:left}
+#v31Dialog th{background:#f1f4f7}
+#v31Dialog .v31-sub{color:#777;font-size:12px}
+#v31Dialog .v31-chk{display:block;margin:10px 0 4px}
+#v31Dialog details{margin-top:6px;color:#444;font-size:12px}
+#v31Dialog .a{display:flex;gap:6px;align-items:center;padding:10px 14px;border-top:1px solid #ddd}
+`;
+    document.head.appendChild(st);
+})();
+try{
+    const hi=SB28_MANUAL.findIndex(x=>x[0]==='history');
+    const sec=['v31plan','生産計画管理の翌日計画（v3.1）',`
+<p>生産計画管理（<b>seisan-keikaku</b>）の週間計画で作った翌日の計画（時刻・機種など）が、ボードに届きます。</p>
+<h3>ScheduleBoard での見え方</h3>
+<ol>
+<li>生産計画管理で「翌日計画を書き出す」を押すと、同じブラウザなら、ファイルの中の日付と同じ日のボードの各ピリオドに「🛫 生産計画」の帯が出ます。</li>
+<li>行（例：0840 T-7）を押すと、空いた行の <b>ETD・ACFT</b> などに入ります。「まとめて入れる」でそのピリオドの全部。<b>自動では入りません。</b>人（F/C・R/C）の欄には入れません。</li>
+<li>2機の計画は2行に分かれて届きます（1機1行）。同じ値の行がすでに表にあれば ✓ になり、二度は入りません。</li>
+<li>どの列に入れるかは、生産計画管理の「連携設定」で決めます。ボードに無い列名の値は入れません。</li>
+<li>下の日付タブの帯にある「🛫 生産計画」で、この日の一覧・別のPCで書き出したファイルの読み込み・帯を出すかどうかを選べます。</li>
+<li>帯は印刷・A4出力・Excelには出ません。閲覧のみの人は表に入れられません。</li>
+</ol>`];
+    if(hi>=0)SB28_MANUAL.splice(hi,0,sec);else SB28_MANUAL.push(sec);
+    const h=SB28_MANUAL.find(x=>x[0]==='history');
+    if(h)h[2]=h[2].replace('<ul>','<ul>\n<li><b>v3.1</b>：生産計画管理の翌日計画（時刻・機種など）を各ピリオドに出し、押すと ETD・ACFT などの列に入るようにした。前の版の動きは変えていない。</li>');
+}catch(e){console.warn('v3.1 manual',e);}
+window.addEventListener('DOMContentLoaded',()=>{(typeof v130WaitForInit==='function'?v130WaitForInit():Promise.resolve()).then(()=>{
+    try{v31EnsureButton();}catch(e){console.warn(e);}
+    try{v31Refresh(true);}catch(e){console.warn(e);}
+});});
+/* ===== end v3.1 ===== */
+</script>
