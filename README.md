@@ -11,7 +11,7 @@
 | 場所 | 内容 |
 |---|---|
 | `kunrenbusan_v0.1.4.html` | 最新版 |
-| `word/` | 職場に持ち込む Word 版（HTML の全文を1行1段落で収録。テキストに戻して .html で保存すると使えます） |
+| `word/` |  Word 版（HTML の全文を1行1段落で収録。テキストに戻して .html で保存すると使えます） |
 | `excel/` | Excel 出力のマスター見本（週間・月間・年間） |
 | `old/`, `word/old/` | 前の版 |
 | `integration/` | ScheduleBoard の管理者あての改修依頼書と参考実装 |
