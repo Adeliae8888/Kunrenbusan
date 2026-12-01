@@ -6,6 +6,8 @@
 
 `kunrenbusan_v0.1.4.html` をブラウザ（Chrome / Edge）で開くだけで使えます。
 
+GitHub Pages では https://adeliae8888.github.io/Kunrenbusan/ で最新版が開きます（`index.html` は最新版と同じ中身です）。
+
 ## フォルダ
 
 | 場所 | 内容 |
