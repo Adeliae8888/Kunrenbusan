@@ -4,7 +4,7 @@
 
 ## 使い方
 
-`kunrenbusan_v0.1.4.html` をブラウザ（Chrome / Edge）で開くだけで使えます。
+`kunrenbusan_v0.1.5.html` をブラウザ（Chrome / Edge）で開くだけで使えます。
 
 GitHub Pages では https://adeliae8888.github.io/Kunrenbusan/ で最新版が開きます（`index.html` は最新版と同じ中身です）。
 
@@ -12,7 +12,7 @@ GitHub Pages では https://adeliae8888.github.io/Kunrenbusan/ で最新版が�
 
 | 場所 | 内容 |
 |---|---|
-| `kunrenbusan_v0.1.4.html` | 最新版 |
+| `kunrenbusan_v0.1.5.html` | 最新版 |
 | `word/` |  Word 版（HTML の全文を1行1段落で収録。テキストに戻して .html で保存すると使えます） |
 | `excel/` | Excel 出力のマスター見本（週間・月間・年間） |
 | `old/`, `word/old/` | 前の版 |
@@ -20,6 +20,7 @@ GitHub Pages では https://adeliae8888.github.io/Kunrenbusan/ で最新版が�
 
 ## 版の履歴
 
+- 0.1.5（2026-12-02）月間をカレンダー形式に（週間とデータ共有、日別計画 s は自動集計、日ごとの人員・出張・イベント）、出張の色分け、グラフの表示項目の選択（ライン別の線）
 - 0.1.4（2026-12-01）月間を s 入力・h 自動計算に、月間上段に3カード、年間に月別実績の手入力
 - 0.1.3 Excel 出力（差し込み記号のマスター方式）
 - 0.1.2 連携設定、ScheduleBoard 用の翌日計画、MRK 実績・勤務割の取込
