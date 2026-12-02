@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>生産計画管理 Ver.0.1.6</title>
+<title>生産計画管理 Ver.0.1.7</title>
 <style>
 :root{
   --bg:#f4f5f7;--panel:#fff;--ink:#1f2933;--muted:#6b7280;--line:#d5d9df;--head:#eceff3;
@@ -30,6 +30,26 @@ main{flex:1;padding:14px 18px 30px;min-width:0}
 .mrow{display:flex;gap:14px;align-items:flex-start}.mgraph{flex:1;min-width:420px;margin:0}
 .ipp{margin-top:8px;border-top:1px dashed var(--line);padding-top:6px}.ipd.pos{color:#15803d}.ipd.neg{color:#dc2626}
 .wtabs{display:flex;gap:4px;border-bottom:2px solid var(--accent);margin:0 0 12px}.wtab{border:1px solid var(--line);border-bottom:0;background:#eef2f7;padding:7px 22px;border-radius:7px 7px 0 0;font:inherit;font-weight:700;cursor:pointer;color:#374151}.wtab.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.bdw{max-height:none;margin-bottom:12px}table.bdt{table-layout:fixed;width:100%;min-width:980px}
+table.bdt td.bc{padding:2px 0;height:24px;border-left-color:transparent;border-right-color:transparent;cursor:default}
+table.bdt td.bm1{border-left:2px solid #64748b!important}table.bdt td.bj1{border-left:1px dashed #cbd5e1!important}
+table.bdt td.bsun{background:#fdf3f3}table.bdt td.bsat{background:#f3f7fd}table.bdt td.btd{background:#fff4c2}
+table.bdt th.bmh{font-size:13px;border-left:2px solid #64748b}table.bdt th.bjh{font-size:11px;font-weight:400;color:#64748b}
+table.bdt tr.bfirst td,table.bdt tr.bfirst th{border-top:2px solid #94a3b8}
+th.bkh{text-align:left;font-size:12px;white-space:nowrap;vertical-align:top;padding-top:5px}th.bkh .btn{margin-left:4px;padding:0 6px;line-height:16px}
+.bbar{position:relative;margin:0 1px;border:1.5px solid;border-radius:4px;padding:1px 5px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;text-align:left}
+.bbar.c-adj{border-style:dashed}.bbar.c-tbd{border-style:dotted}
+.bbar.fl::before,.bbar.fr::after{content:'';position:absolute;top:0;bottom:0;width:14px;pointer-events:none}.bbar.fl::before{left:0;background:linear-gradient(90deg,#fff,rgba(255,255,255,0))}.bbar.fr::after{right:0;background:linear-gradient(270deg,#fff,rgba(255,255,255,0))}
+.bbar.fl{border-left-color:transparent!important;padding-left:12px}.bbar.fr{border-right-color:transparent!important}
+.bbar.cl{border-top-left-radius:0;border-bottom-left-radius:0;border-left-style:dashed}.bbar.cr{border-top-right-radius:0;border-bottom-right-radius:0;border-right-style:dashed}
+.bbar.sel{box-shadow:0 0 0 2px #111}.bwrap{display:flex;align-items:center;gap:4px;cursor:pointer;margin:0 1px;overflow:hidden}.bwrap .bbar{flex:none;height:18px;padding:0;box-sizing:border-box}.blab{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;--bc:#475569}.bwrap:has(.sel) .blab{font-weight:700}
+.bcf{font-size:10px;background:#fff;border:1px solid var(--bc);border-radius:3px;padding:0 3px;margin-right:4px;color:var(--bc)}
+.bnm{color:#475569;font-size:11px}.bsent{color:#059669;font-weight:700;margin-right:3px}
+.bmemo{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:12px}.bmemo .card{margin:0}.bmemo textarea{width:100%;font:inherit;box-sizing:border-box}
+@media(max-width:800px){.bmemo{grid-template-columns:1fr}}
+.bed{margin-bottom:12px}.bform{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin:6px 0}.bform label{display:inline-flex;gap:6px;align-items:center}.bnote{display:flex;flex-direction:column;gap:3px;margin-top:6px}.bnote textarea{width:100%;font:inherit;box-sizing:border-box}
+.blist tr[data-a]{cursor:pointer}.blist tr.on td{background:#e0ecff}.bdot{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:middle}
+@media print{.bmemo textarea{display:none}.bmp{display:block!important;font-size:12px}}
 .wtab-hide{display:none}.printonly{display:none}
 .srep{display:grid;grid-template-columns:260px 1fr;gap:12px;align-items:start}.srep .card{margin:0}.sc1{grid-row:span 2}.sc4{grid-column:1/-1}
 table.stab{border-collapse:collapse;width:100%}table.stab th,table.stab td{border:1px solid var(--line);padding:4px 6px;text-align:left;vertical-align:middle}table.stab thead th{background:#f3f4f6;font-size:12px}
@@ -294,13 +314,14 @@ td.am input.c{background:#fffbea}.amx{color:#b45309;font-size:10px;vertical-alig
     <button data-v="week">週間計画</button>
     <button data-v="month">月間計画</button>
     <button data-v="year">年間計画</button>
+    <button data-v="board">訓練部ボード</button>
     <div class="sep"></div>
     <button data-v="actual">実績入力</button>
     <button data-v="dash">ダッシュボード</button>
     <div class="sep"></div>
     <button data-v="master">マスタ・データ</button>
     <button data-v="link">連携設定</button>
-    <div class="foot"><div id="saved">未保存</div><div>Ver.0.1.6</div></div>
+    <div class="foot"><div id="saved">未保存</div><div>Ver.0.1.7</div></div>
   </nav>
   <main id="main"></main>
 </div>
@@ -333,7 +354,7 @@ function rnd1(v){return Math.round(v*10)/10}
 
 /* ===== データ ===== */
 let S;
-function blank(){return{version:1,settings:{fyStart:4},lines:[],quotas:{},monthPlan:{},dayPlan:{},actual:{},bizDays:{},weekCells:{},lists:{},wk2:null,baseH:{},holidays:{},holTypes:null,initPlan:{},initLock:{},notes:{},approvals:{},approvers:[],apRoles:['','',''],apNames:null,terms:{},staff:{or:{},tr:{}},trips:[],events:[],evTypes:null,staffNames:null,free:null,link:null,xls:null,actMonth:{},baseHm:{}}}
+function blank(){return{version:1,settings:{fyStart:4},lines:[],quotas:{},monthPlan:{},dayPlan:{},actual:{},bizDays:{},weekCells:{},lists:{},wk2:null,baseH:{},holidays:{},holTypes:null,initPlan:{},initLock:{},notes:{},approvals:{},approvers:[],apRoles:['','',''],apNames:null,terms:{},staff:{or:{},tr:{}},trips:[],events:[],evTypes:null,staffNames:null,free:null,link:null,xls:null,actMonth:{},baseHm:{},board:null}}
 const fyS=()=>S.settings.fyStart;
 const fyOf=d=>d.getMonth()+1>=fyS()?d.getFullYear():d.getFullYear()-1;
 const fyStartD=fy=>new Date(fy,fyS()-1,1);
@@ -425,7 +446,7 @@ function judge(q){
 }
 
 /* ===== 画面状態 ===== */
-const U={view:'week',weekStart:monday(today()),month:ymOf(today()),fy:null,aDate:ds(today()),dashLine:'all',unit:'h',mfy:null,firstRun:false,dMonth:ymOf(today()),wEdit:false,selA:null,selB:null,bd:{t:'outer',w:'2',s:'solid'},hol:{t:'hol',n:'',from:'',to:'',we:false},holTE:false,nsel:null,nanc:null};
+const U={bMonth:ymOf(today()),bSel:null,view:'week',weekStart:monday(today()),month:ymOf(today()),fy:null,aDate:ds(today()),dashLine:'all',unit:'h',mfy:null,firstRun:false,dMonth:ymOf(today()),wEdit:false,selA:null,selB:null,bd:{t:'outer',w:'2',s:'solid'},hol:{t:'hol',n:'',from:'',to:'',we:false},holTE:false,nsel:null,nanc:null};
 
 function inp(t,k,l,f,r,c,cls=''){const v=gv(t,k,l,f);return `<input class="c ${cls}" data-t="${t}" data-k="${k}" data-l="${l}" data-f="${f}" data-r="${r}" data-c="${c}" value="${v==null?'':v}" inputmode="decimal" autocomplete="off">`}
 function dayCls(d){const k=ds(d),w=d.getDay(),base=isHol(k)?'sun hol':w===0?'sun':w===6?'sat':'';return k===ds(today())?('tdy '+base).trim():base}
@@ -833,6 +854,75 @@ function rYear(){
   return h;
 }
 
+/* ===== 訓練部ボード（1か月以上先の予定・出張・長期不在・メモ。確度の低い予定の記録用で、ほかの画面には自動で反映しない） =====
+   S.board = {items:[{id,kind,title,names,s:{m,p,d},e:{m,p,d},conf,color,note,sent}], memos:{'YYYY-MM':text}}
+   p（期間の細かさ）: d=日付 / j0=上旬 / j1=中旬 / j2=下旬 / m=月内（日未定） */
+const BK={ev:['イベント','#d97706'],trip:['出張','#2563eb'],abs:['長期不在','#7c3aed'],memo:['メモ','#4b5563']};
+const BCONF={ok:'確定',adj:'調整中',tbd:'未定'};
+const BPREC=[['d','日付'],['j0','上旬'],['j1','中旬'],['j2','下旬'],['m','月内（日未定）']];
+function board(){const B=(S.board??={items:[],memos:{}});B.items??=[];B.memos??={};return B}
+function bDate(e,isEnd){const[y,mo]=e.m.split('-').map(Number),last=new Date(y,mo,0).getDate();let a,b;
+  if(e.p==='d'){a=b=Math.min(last,Math.max(1,+e.d||1))}else if(e.p==='j0'){a=1;b=10}else if(e.p==='j1'){a=11;b=20}else if(e.p==='j2'){a=21;b=last}else{a=1;b=last}
+  return new Date(y,mo-1,isEnd?b:a)}
+const bEndTxt=e=>{const mo=+e.m.slice(5);return e.p==='d'?`${mo}/${e.d}`:`${mo}月${{j0:'上旬',j1:'中旬',j2:'下旬',m:'中'}[e.p]}`};
+function bPeriod(it){const s=it.s,e=it.e;if(s.m===e.m&&s.p===e.p&&(s.p!=='d'||s.d===e.d))return s.p==='m'?`${+s.m.slice(5)}月（日未定）`:bEndTxt(s);return `${bEndTxt(s)} 〜 ${bEndTxt(e)}`}
+const bFuzzy=it=>it.s.p!=='d'||it.e.p!=='d';
+function bStyle(it,x=''){const c=it.color||BK[it.kind][1];return ` style="--bc:${c};background:${c}${it.conf==='ok'?'2e':'14'};border-color:${c};${x}"`}
+function bColorPick(it){const c=it.color||'';return `<span class="tcol">${TRIP_C.map(x=>`<b class="${x===c?'on':''}" style="background:${x}" data-a="bColor" data-c="${x}" title="この色にする"></b>`).join('')}<input type="color" data-ch="bColorX" value="${c||BK[it.kind][1]}" title="ほかの色を選ぶ">${c?`<i data-a="bColor" data-c="" title="種類の色に戻す">×</i>`:''}</span>`}
+const bAddM=(m,n)=>{const d=pd(m+'-01');return ymOf(new Date(d.getFullYear(),d.getMonth()+n,1))};
+function rBoard(){const B=board(),m0=U.bMonth,ms=[0,1,2].map(i=>bAddM(m0,i)),st=pd(ms[0]+'-01'),en=monthBounds(ms[2])[1],N=dayCount(st,en),days=[...Array(N)].map((_,i)=>addD(st,i)),dk=days.map(ds),tK=ds(today());
+  const a=dk[0],z=dk[N-1];
+  let h=`<div class="bar"><h2>訓練部ボード</h2><button class="btn" data-a="bprev">◀ 前月</button><button class="btn" data-a="bnow">今月</button><button class="btn" data-a="bnext">次月 ▶</button><span class="lbl">${ms.map(m=>`${pd(m+'-01').getFullYear()}年${+m.slice(5)}月`).join('・').replace(/・(\d{4})年/g,(x,y)=>y===ms[0].slice(0,4)?'・':`・${y}年`)}</span><span class="sp"></span><button class="btn" data-a="print">印刷</button></div>`+printHead('訓練部ボード '+ms.map(m=>+m.slice(5)+'月').join('・'));
+  h+=`<p class="note noprint" style="margin-top:0">1か月以上先の、まだ確度の低い予定を書いておくボードです。ここに書いた内容は、週間・月間・年間には自動で入りません（確定した出張・イベントは「週間に送る」で写せます）。棒をクリックすると編集できます。</p>`;
+  // 予定の棒
+  const inR=it=>{const s=ds(bDate(it.s,false)),e=ds(bDate(it.e,true));return !(e<a||s>z)};
+  h+=`<div class="tw bdw"><table class="g bdt"><colgroup><col style="width:84px">${'<col>'.repeat(N)}</colgroup><thead><tr><th class="ln" rowspan="2"></th>${ms.map(m=>{const n=monthBounds(m)[1].getDate();return `<th colspan="${n}" class="bmh">${pd(m+'-01').getFullYear()}年${+m.slice(5)}月</th>`}).join('')}</tr><tr>`;
+  ms.forEach(m=>{const n=monthBounds(m)[1].getDate();h+=`<th colspan="10" class="bjh">上旬</th><th colspan="10" class="bjh">中旬</th><th colspan="${n-20}" class="bjh bje">下旬</th>`});
+  h+=`</tr></thead><tbody>`;
+  const dcls=i=>{const d=days[i],w=d.getDay();return (dk[i]===tK?' btd':'')+(!w||isHol(dk[i])?' bsun':w===6?' bsat':'')+(d.getDate()===1?' bm1':'')+(d.getDate()===11||d.getDate()===21?' bj1':'')};
+  Object.entries(BK).forEach(([k,[lab,col]])=>{
+    const its=B.items.filter(it=>it.kind===k&&inR(it)).sort((x,y)=>ds(bDate(x.s,false)).localeCompare(ds(bDate(y.s,false))));
+    /* 短い予定は、名前を棒の右に出すので、その分の幅も空けて段に詰める */
+    const pxDay=1000/N,need=it=>{const t=(it.title||'（件名なし）')+(it.names||'');let w=0;for(const ch of t)w+=ch.charCodeAt(0)>255?13:7.5;return Math.ceil((w+(it.conf!=="ok"?44:0)+(it.sent?16:0)+24)/pxDay*1.3)};
+    const vis=it=>{const s=bDate(it.s,false),e=bDate(it.e,true),len=dayCount(s,e),n=need(it),ve=len<n/1.3?addD(s,n-1):e;return ds(ve)};
+    const lanes=[];its.forEach(it=>{const s=ds(bDate(it.s,false));let L=lanes.find(l=>l.end<s);if(!L){L={end:'',its:[]};lanes.push(L)}L.its.push(it);L.end=vis(it)});
+    if(!lanes.length)lanes.push({its:[]});
+    lanes.forEach((L,li)=>{h+=`<tr class="blane${li===0?' bfirst':''}">`;
+      if(li===0)h+=`<th class="ln bkh" rowspan="${lanes.length}" style="border-left:4px solid ${col}">${lab}<button class="btn sm noprint" data-a="bAdd" data-k="${k}" title="${lab}を追加">＋</button></th>`;
+      let i=0;L.its.forEach(it=>{const s=ds(bDate(it.s,false)),e=ds(bDate(it.e,true)),ve=vis(it),si=Math.max(0,dk.indexOf(s<a?a:s)),ei0=dk.indexOf(e>z?z:e),ei=dk.indexOf(ve>z?z:ve),shortB=ei>ei0;
+        for(;i<si;i++)h+=`<td class="bc${dcls(i)}"></td>`;
+        const cl=s<a,cr=e>z,lbl=`${esc(it.title||'（件名なし）')}${it.names?` <span class="bnm">${esc(it.names)}</span>`:''}`;
+        const cls=`bbar c-${it.conf}${it.s.p!=='d'?' fl':''}${it.e.p!=='d'?' fr':''}${cl?' cl':''}${cr?' cr':''}${U.bSel===it.id?' sel':''}`,tip=esc((it.title||'')+(it.names?'（'+it.names+'）':'')+'\n'+bPeriod(it)+'・'+BCONF[it.conf]+(it.note?'\n'+it.note:'')),inner=`${it.conf!=='ok'?`<span class="bcf">${BCONF[it.conf]}</span>`:''}${it.sent?'<span class="bsent" title="週間に送り済み">✓</span>':''}${lbl}`;
+        h+=`<td colspan="${ei-si+1}" class="bc bcb${dcls(si)}">${shortB?`<div class="bwrap" data-a="bSel" data-id="${it.id}" title="${tip}"><div class="${cls} bshort"${bStyle(it,`width:${(ei0-si+1)/(ei-si+1)*100}%;min-width:6px`)}></div><span class="blab">${inner}</span></div>`:`<div class="${cls}"${bStyle(it)} data-a="bSel" data-id="${it.id}" title="${tip}">${inner}</div>`}</td>`;i=ei+1});
+      for(;i<N;i++)h+=`<td class="bc${dcls(i)}"></td>`;
+      h+='</tr>'})});
+  h+=`</tbody></table></div>`;
+  // 選んだ予定の編集
+  const sel=B.items.find(x=>x.id===U.bSel);if(sel)h+=bEditor(sel);
+  // 月ごとのメモ
+  h+=`<div class="bmemo">${ms.map(m=>`<div class="card"><h3>${+m.slice(5)}月のメモ</h3><textarea data-ch="bMemo" data-k="${m}" rows="5" placeholder="この月の気になること、未確定の情報など">${esc(B.memos[m]||'')}</textarea><div class="printonly bmp">${esc(B.memos[m]||'').replace(/\n/g,'<br>')}</div></div>`).join('')}</div>`;
+  // 一覧
+  const all=B.items.filter(inR).sort((x,y)=>ds(bDate(x.s,false)).localeCompare(ds(bDate(y.s,false))));
+  h+=`<div class="card"><h3>表示中の予定の一覧 <span class="sub">（${all.length}件）</span></h3><div class="tw" style="max-height:none"><table class="m stab wide blist"><thead><tr><th style="width:104px">種類</th><th>件名</th><th style="width:150px">人</th><th style="width:170px">期間</th><th style="width:70px">確度</th><th>メモ</th><th style="width:90px">週間へ</th></tr></thead><tbody>`;
+  h+=all.map(it=>`<tr data-a="bSel" data-id="${it.id}" class="${U.bSel===it.id?'on':''}"><td><span class="bdot" style="background:${it.color||BK[it.kind][1]}"></span>${BK[it.kind][0]}</td><td>${esc(it.title||'')}</td><td>${esc(it.names||'')}</td><td>${bPeriod(it)}</td><td>${BCONF[it.conf]}</td><td class="sub">${esc(it.note||'')}</td><td>${it.sent?`送り済み（${md(it.sent)}）`:''}</td></tr>`).join('')||'<tr><td colspan="7" class="sub">この3か月の予定はありません。左の「＋」から追加できます。</td></tr>';
+  h+=`</tbody></table></div></div>`;
+  return h}
+function bEditor(it){const end=(w,e)=>`<span class="nw"><input type="month" data-ch="b${w}m" value="${e.m}"><select data-ch="b${w}p">${BPREC.map(([v,t])=>`<option value="${v}" ${v===e.p?'selected':''}>${t}</option>`).join('')}</select>${e.p==='d'?`<input class="t" style="width:42px" inputmode="numeric" data-ch="b${w}d" value="${e.d||''}">日`:''}</span>`;
+  const canSend=it.kind==='ev'||it.kind==='trip';
+  return `<div class="card noprint bed"><div class="tch"><h3>${BK[it.kind][0]}の編集</h3><span><button class="btn sm" data-a="bDup">複製</button> <button class="btn dng sm" data-a="bDel">削除</button> <button class="btn sm" data-a="bClose">閉じる</button></span></div>
+  <div class="bform">
+    <label>種類 <select data-ch="bKind">${Object.entries(BK).map(([k,[t]])=>`<option value="${k}" ${k===it.kind?'selected':''}>${t}</option>`).join('')}</select></label>
+    <label>件名 <input class="t" style="width:260px" data-ch="bTitle" value="${esc(it.title||'')}" placeholder="例：〇〇社 監査、△△課程 入校"></label>
+    <label>人 <input class="t" style="width:180px" list="dlStaff" data-ch="bNames" value="${esc(it.names||'')}" placeholder="例：山本・小林"></label>
+    <label>確度 <select data-ch="bConf">${Object.entries(BCONF).map(([k,t])=>`<option value="${k}" ${k===it.conf?'selected':''}>${t}</option>`).join('')}</select></label>
+  </div><div class="bform">
+    <label>いつから ${end('S',it.s)}</label><label>いつまで ${end('E',it.e)}</label><span class="sub">→ ${bPeriod(it)}</span>
+  </div><div class="bform"><label>色 ${bColorPick(it)}</label>
+    ${canSend?`<button class="btn pri sm" data-a="bSend" title="週間計画の${it.kind==='trip'?'出張者':'イベント'}に写します">週間に送る</button>${it.sent?`<span class="sub">送り済み（${md(it.sent)}）</span>`:''}`:''}</div>
+  <label class="bnote">メモ<textarea data-ch="bNote" rows="2">${esc(it.note||'')}</textarea></label>
+  <datalist id="dlStaff">${staffNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div>`}
+function bFix(it){const s=bDate(it.s,false),e=bDate(it.e,true);if(e<s)it.e={...it.s}}
+
 /* ===== 実績入力 ===== */
 function rActual(){
   const d=pd(U.aDate),k=U.aDate;
@@ -1182,7 +1272,7 @@ function applyTerms(root){const L=term('line'),Q=term('quota');if(L===TERM_DEF.l
   let nd;while((nd=w.nextNode())){if(nd.nodeType===3){const v=conv(nd.nodeValue);if(v!==nd.nodeValue)nd.nodeValue=v}else{for(const a of['title','placeholder']){const o=nd.getAttribute&&nd.getAttribute(a);if(o){const v=conv(o);if(v!==o)nd.setAttribute(a,v)}}}}
   root.querySelectorAll('select[data-ch="dashLine"] option[value="all"],select[data-ch="mgLine"] option[value="all"]').forEach(o=>o.textContent=conv(o.textContent));
   root.querySelectorAll('input[placeholder]').forEach(i=>{const v=conv(i.placeholder);if(v!==i.placeholder)i.placeholder=v})}
-const APP_VER='0.1.6';
+const APP_VER='0.1.7';
 const zf=()=>(((S.settings||{}).disp||{}).scale||100)/100;
 const appName=()=>(S.settings&&S.settings.appName)||'生産計画管理';
 function applyDisp(){const D=(S.settings&&S.settings.disp)||{},r=document.documentElement.style;
@@ -1526,7 +1616,7 @@ function render(){
   {const nm=appName();const h1=document.querySelector('nav h1'),hv=`${esc(nm)}<small class="ver">Ver.${APP_VER}</small>`;if(h1&&h1.innerHTML!==hv)h1.innerHTML=hv;const tt=nm+' Ver.'+APP_VER;if(document.title!==tt)document.title=tt}
   applyDisp();
   document.querySelectorAll('nav button[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===U.view));
-  main.innerHTML=phPanel()+({week:rWeek,month:rMonth,year:rYear,actual:rActual,dash:rDash,master:rMaster,link:rLink})[U.view]();
+  main.innerHTML=phPanel()+({week:rWeek,month:rMonth,year:rYear,board:rBoard,actual:rActual,dash:rDash,master:rMaster,link:rLink})[U.view]();
   applyTerms(main);
   phDecorate();
   if(U.view==='week'&&!U.wEdit){placeNotes();paintNsel()}
@@ -1572,6 +1662,11 @@ main.addEventListener('change',e=>{
   else if(ch==='fCell'){const r=freeRows(ds(U.weekStart)).find(x=>x.id===t.dataset.r);if(r){const c=freeT().cols.find(x=>x.id===t.dataset.id);let v=t.value;if(c&&c.type==='num'&&v.trim()){const n=toNum(v);if(Number.isNaN(n)){alert('数字で入力してください');return}v=String(n)}if(v==='')delete r.v[t.dataset.id];else r.v[t.dataset.id]=v;save()}}
   else if(ch==='fTitle'||ch==='fType'||ch==='fW'||ch==='fOpts'){const c=freeT().cols.find(x=>x.id===t.dataset.id);if(c){if(ch==='fTitle')c.title=t.value;else if(ch==='fType')c.type=t.value;else if(ch==='fW'){const v=Math.round(toNum(t.value));if(v>=40&&v<=800)c.w=v}else c.opts=t.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);save()}}
   else if(ch==='staffNames'||ch==='evTypes'){S[ch]=t.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);save()}
+  else if(/^b(Kind|Title|Names|Conf|Note|ColorX|Sm|Sp|Sd|Em|Ep|Ed)$/.test(ch)){const it=board().items.find(x=>x.id===U.bSel);if(!it)return;const f=ch.slice(1);
+    if(f==='Kind')it.kind=t.value;else if(f==='Title')it.title=t.value;else if(f==='Names')it.names=t.value.trim();else if(f==='Conf')it.conf=t.value;else if(f==='Note')it.note=t.value;else if(f==='ColorX')it.color=t.value;
+    else{const w=f[0]==='S'?'s':'e',x=f[1];if(x==='m'){if(!t.value)return;it[w].m=t.value;if(w==='s'&&it.e.m<it.s.m)it.e.m=it.s.m}else if(x==='p'){it[w].p=t.value;if(t.value==='d'&&!it[w].d)it[w].d=1}else{const v=Math.round(toNum(t.value));if(!(v>=1&&v<=31)){alert('1〜31の日を入力してください');return}it[w].d=v}bFix(it)}
+    save()}
+  else if(ch==='bMemo'){const B=board();if(t.value.trim())B.memos[t.dataset.k]=t.value;else delete B.memos[t.dataset.k];save()}
   else if(ch==='appName'){S.settings.appName=t.value.trim();save()}
   else if(/^disp/.test(ch)){const D=(S.settings.disp??={});const f={dispScale:'scale',dispFont:'font',dispNumW:'numW',dispNumS:'numS'}[ch];D[f]=f==='scale'||f==='numS'?+t.value:t.value;save();applyDisp()}
   else if(ch==='termLine'||ch==='termQuota'){(S.terms??={})[ch==='termLine'?'line':'quota']=t.value.trim();save()}
@@ -1719,6 +1814,21 @@ const ACT={
   wTab:b=>{U.wTab=b.dataset.t;U.wEdit=false},
   cEdit:()=>{U.cEdit=!U.cEdit},
   tripColor:el=>{const T=(S.trips||[]).find(x=>x.id===el.dataset.id);if(!T)return false;if(el.dataset.c)T.color=el.dataset.c;else delete T.color;save()},
+  bprev:()=>{U.bMonth=bAddM(U.bMonth,-1)},bnext:()=>{U.bMonth=bAddM(U.bMonth,1)},bnow:()=>{U.bMonth=ymOf(today())},
+  bAdd:el=>{const m=bAddM(U.bMonth,1),it={id:'b'+rid6(),kind:el.dataset.k,title:'',names:'',s:{m,p:'m'},e:{m,p:'m'},conf:'tbd',color:'',note:''};board().items.push(it);U.bSel=it.id;save()},
+  bSel:el=>{U.bSel=U.bSel===el.dataset.id?null:el.dataset.id},bClose:()=>{U.bSel=null},
+  bDel:()=>{const B=board(),it=B.items.find(x=>x.id===U.bSel);if(!it||!confirm(`「${it.title||BK[it.kind][0]}」を削除します。よろしいですか？`))return false;B.items=B.items.filter(x=>x!==it);U.bSel=null;save()},
+  bDup:()=>{const B=board(),it=B.items.find(x=>x.id===U.bSel);if(!it)return false;const c=JSON.parse(JSON.stringify(it));c.id='b'+rid6();delete c.sent;B.items.push(c);U.bSel=c.id;save()},
+  bColor:el=>{const it=board().items.find(x=>x.id===U.bSel);if(!it)return false;it.color=el.dataset.c||'';save()},
+  bSend:()=>{const it=board().items.find(x=>x.id===U.bSel);if(!it)return false;const f=ds(bDate(it.s,false)),t=ds(bDate(it.e,true)),tr=it.kind==='trip';
+    let msg=`週間計画の${tr?'出張者':'イベント'}に写します。\n${tr?`期間：${md(f)} 〜 ${md(t)}`:`日付：${md(f)}`}`;
+    if(bFuzzy(it))msg+='\n\n期間があいまいなので、上の日付で送ります。送ったあと、週間計画で直してください。';
+    if(it.conf!=='ok')msg+=`\n\nこの予定の確度は「${BCONF[it.conf]}」です。`;
+    if(it.sent)msg+=`\n\n${md(it.sent)} に送り済みです。もう一度送ると2件になります。`;
+    if(!confirm(msg+'\n\n送りますか？'))return false;
+    if(tr)(S.trips??=[]).push({id:'t'+rid6(),names:(it.names||'').split(/[・、,，\s]+/).filter(Boolean),what:it.title||'',from:f,to:t,...(it.color?{color:it.color}:{})});
+    else(S.events??=[]).push({id:'e'+rid6(),date:f,time:'',type:'',text:it.title||''});
+    it.sent=ds(today());save();toast('週間計画に送りました')},
   tripAdd:()=>{const ws=U.weekStart;(S.trips??=[]).push({id:'t'+rid6(),names:[],what:'',from:ds(ws),to:ds(ws)});save()},
   tripDel:b=>{const T=S.trips.find(x=>x.id===b.dataset.id);if(T&&(T.names.length||T.what)&&!confirm('この出張を削除しますか？'))return false;S.trips=S.trips.filter(x=>x!==T);save()},
   tripNameDel:b=>{const T=S.trips.find(x=>x.id===b.dataset.id);if(T){T.names.splice(+b.dataset.i,1);save()}},
