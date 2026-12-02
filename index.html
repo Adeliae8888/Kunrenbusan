@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>生産計画管理 Ver.0.1.11</title>
+<title>生産計画管理 Ver.0.1.12</title>
 <style>
 :root{
   --bg:#f4f5f7;--panel:#fff;--ink:#1f2933;--muted:#6b7280;--line:#d5d9df;--head:#eceff3;
@@ -329,7 +329,7 @@ td.am input.c{background:#fffbea}.amx{color:#b45309;font-size:10px;vertical-alig
     <div class="sep"></div>
     <button data-v="master">マスタ・データ</button>
     <button data-v="link">連携設定</button>
-    <div class="foot"><div id="saved">未保存</div><div>Ver.0.1.11</div></div>
+    <div class="foot"><div id="saved">未保存</div><div>Ver.0.1.12</div></div>
   </nav>
   <main id="main"></main>
 </div>
@@ -1360,7 +1360,7 @@ function applyTerms(root){const L=term('line'),Q=term('quota');if(L===TERM_DEF.l
   let nd;while((nd=w.nextNode())){if(nd.nodeType===3){const v=conv(nd.nodeValue);if(v!==nd.nodeValue)nd.nodeValue=v}else{for(const a of['title','placeholder']){const o=nd.getAttribute&&nd.getAttribute(a);if(o){const v=conv(o);if(v!==o)nd.setAttribute(a,v)}}}}
   root.querySelectorAll('select[data-ch="dashLine"] option[value="all"],select[data-ch="mgLine"] option[value="all"]').forEach(o=>o.textContent=conv(o.textContent));
   root.querySelectorAll('input[placeholder]').forEach(i=>{const v=conv(i.placeholder);if(v!==i.placeholder)i.placeholder=v})}
-const APP_VER='0.1.11';
+const APP_VER='0.1.12';
 const zf=()=>(((S.settings||{}).disp||{}).scale||100)/100;
 const appName=()=>(S.settings&&S.settings.appName)||'生産計画管理';
 function applyDisp(){const D=(S.settings&&S.settings.disp)||{},r=document.documentElement.style;
@@ -1547,6 +1547,11 @@ function phWeek(){const M={},ws=U.weekStart,days=[...Array(7)].map((_,i)=>addD(w
   Object.entries(tot).forEach(([K,t])=>{M[`W_${K}_S`]=t.s?xs(t.s):'';M[`W_${K}_H`]=t.h?xh(t.h):''});
   S.lines.forEach((L,i)=>{const b=baseH(wk,L.id);M[`BASEH_L${i+1}`]=b?xh(b.v):''});
   const o=staffVal('or',wk),t=staffVal('tr',wk);M.N_OR=o?String(o.v):'';M.N_TR=t?String(t.v):'';M.N_ALL=o||t?String((o?o.v:0)+(t?t.v:0)):'';
+  /* 日ごと：出張等（その日に出ている人と内容）・人員（週の OR／TR）・イベント2行（3件目以降は2行目に「ほか n件」） */
+  {const TW=tripsOf(days[0],days[6]),EW=eventsOf(days[0],days[6]),evl=E=>[E.time,E.type==='イベント'?'':E.type,E.text].filter(Boolean).join(' ');
+    days.forEach((d,i)=>{const k=ds(d),D=`D${i+1}`;M[D+'_TRIP']=TW.filter(T=>T.from<=k&&T.to>=k).map(T=>[(T.names||[]).join('・'),T.what].filter(Boolean).join(' ')).join('\n');
+      M[D+'_OR']=M.N_OR;M[D+'_TR']=M.N_TR;
+      const es=EW.filter(E=>E.date<=k&&E.to>=k);M[D+'_EV1']=es[0]?evl(es[0]):'';M[D+'_EV2']=es.length>2?`${evl(es[1])}（ほか ${es.length-2}件）`:es[1]?evl(es[1]):''})}
   tripsOf(days[0],days[6]).forEach((T,i)=>{const k=`TRIP${n2(i+1)}`;M[k+'_NAME']=(T.names||[]).join('・');M[k+'_WHAT']=T.what||'';M[k+'_FROM']=T.from?xmdw(pd(T.from)):'';M[k+'_TO']=T.to?xmdw(pd(T.to)):'';M[k+'_PERIOD']=T.from===T.to?M[k+'_FROM']:`${M[k+'_FROM']} ～ ${M[k+'_TO']}`});
   eventsOf(days[0],days[6]).forEach((E,i)=>{const k=`EV${n2(i+1)}`;M[k+'_DATE']=xmdw(pd(E.date));M[k+'_TIME']=E.time||'';M[k+'_TYPE']=E.type||'';M[k+'_TEXT']=E.text||''});
   const F=freeT();F.cols.forEach((c,ci)=>M[`FREE_C${n2(ci+1)}_TITLE`]=c.title);freeRows(wk).forEach((r,ri)=>F.cols.forEach((c,ci)=>M[`FREE_R${n2(ri+1)}_C${n2(ci+1)}`]=String((r.v||{})[c.id]??'')));
@@ -1580,7 +1585,7 @@ const PH_RE={
   year:new RegExp(`^(?:${PH_COMMON}|FY|FYRANGE|BIZ_TOTAL|M\\d{2}_(?:NAME|BIZ)|M\\d{2}_${LK}_(?:IP|MP|ACT|DIFF)_[HS]|${LK}_(?:IP|MP|ACT|DIFF)_[HS]|${LK}_(?:QUOTA|RATE|PRATE))$`)};
 /* 記号の説明（見本・一覧用） */
 function phDocs(kind){const c=[['APP','アプリ名'],['PRINTDATE','出力した日（年/月/日）'],['STATUS','案 または 決'],['AP1_ROLE','承認欄1枠目の役職（2・3も同様）'],['AP1','承認欄1枠目の名前・後閲・不在（2・3も同様）'],['L1_NAME','1番目のラインの名前（L2…も同様）']];
-  if(kind==='week')return[['WEEK','11月 第5週'],['PERIOD','11/23 ～ 11/29（FROM・TO は片方ずつ）'],...c,['D1_DATE','月曜の日付（D1＝月 … D7＝日）'],['D1_HOL','その日の休日名'],['P1_NAME','1番目のピリオドの名前'],['C01_TITLE','週間表の1列目の見出し'],['D1_P1_R01_C01','週間表：月曜・P1・1行目・1列目の値'],['D1_L1_S','月曜・ライン1の s（日別まとめ。H は h、ALL は全ライン）'],['W_L1_S','週の合計（W_ALL_H など）'],['BASEH_L1','ライン1の基準h'],['N_ALL','在籍者数（N_OR・N_TR）'],['TRIP01_NAME','出張1件目の名前（_WHAT 内容・_PERIOD 期間・_FROM・_TO）'],['EV01_TEXT','イベント1件目の内容（_DATE・_TIME・_TYPE）'],['FREE_C01_TITLE','自由記入欄の1列目の見出し'],['FREE_R01_C01','自由記入欄の1行目・1列目']];
+  if(kind==='week')return[['WEEK','11月 第5週'],['PERIOD','11/23 ～ 11/29（FROM・TO は片方ずつ）'],...c,['D1_DATE','月曜の日付（D1＝月 … D7＝日）'],['D1_HOL','その日の休日名'],['P1_NAME','1番目のピリオドの名前'],['C01_TITLE','週間表の1列目の見出し'],['D1_P1_R01_C01','週間表：月曜・P1・1行目・1列目の値'],['D1_L1_S','月曜・ライン1の s（日別まとめ。H は h、ALL は全ライン）'],['W_L1_S','週の合計（W_ALL_H など）'],['BASEH_L1','ライン1の基準h'],['N_ALL','在籍者数（N_OR・N_TR）'],['D1_TRIP','月曜に出張等で出ている人と内容'],['D1_OR','月曜の人員 OR（D1_TR は TR）'],['D1_EV1','月曜のイベント1件目（D1_EV2 は2件目。3件目以降は「ほか n件」）'],['TRIP01_NAME','出張1件目の名前（_WHAT 内容・_PERIOD 期間・_FROM・_TO）'],['EV01_TEXT','イベント1件目の内容（_DATE・_TIME・_TYPE）'],['FREE_C01_TITLE','自由記入欄の1列目の見出し'],['FREE_R01_C01','自由記入欄の1行目・1列目']];
   if(kind==='month')return[['MONTH','2026年11月'],['FYLABEL','年度'],['BIZDAYS','営業日数'],...c,['DAY01_DATE','1日の日付（DAY01〜DAY31）'],['DAY01_HOL','1日の休日名'],['DAY01_L1_PH','1日・ライン1の計画 h（PS＝計画 s、AH・AS＝実績）'],['BASEH_L1','ライン1の今月の基準h'],['L1_DP_H','ライン1の日別計画の合計 h（_S は s。ALL は全ライン）'],['L1_IP_H','当初計画'],['L1_MP_H','月計画（修正）'],['L1_ACT_H','実績の合計'],['L1_DIFF_H','差（実績−月計画）'],['L1_RATE_H','達成率（%）']];
   return[['FY','2026年度'],['FYRANGE','年度の期間'],['BIZ_TOTAL','年度の営業日数'],...c,['M01_NAME','年度の1か月目（4月始まりなら4月。M01〜M12）'],['M01_BIZ','その月の営業日'],['M01_L1_IP_H','1か月目・ライン1の当初計画 h（MP＝修正計画、ACT＝実績、DIFF＝差、_S は s）'],['L1_IP_H','ライン1の年計（当初計画。MP・ACT・DIFF も同様）'],['L1_QUOTA','ライン1のノルマ（h）'],['L1_RATE','実績のノルマ達成率（%）'],['L1_PRATE','修正計画のノルマ比（%）']]}
 
