@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>生産計画管理 Ver.0.1.8</title>
+<title>生産計画管理 Ver.0.1.9</title>
 <style>
 :root{
   --bg:#f4f5f7;--panel:#fff;--ink:#1f2933;--muted:#6b7280;--line:#d5d9df;--head:#eceff3;
@@ -31,8 +31,8 @@ main{flex:1;padding:14px 18px 30px;min-width:0}
 .ipp{margin-top:8px;border-top:1px dashed var(--line);padding-top:6px}.ipd.pos{color:#15803d}.ipd.neg{color:#dc2626}
 .wtabs{display:flex;gap:4px;border-bottom:2px solid var(--accent);margin:0 0 12px}.wtab{border:1px solid var(--line);border-bottom:0;background:#eef2f7;padding:7px 22px;border-radius:7px 7px 0 0;font:inherit;font-weight:700;cursor:pointer;color:#374151}.wtab.on{background:var(--accent);color:#fff;border-color:var(--accent)}
 .bdw{max-height:none;margin-bottom:12px}table.bdt{table-layout:fixed;width:100%;min-width:900px}
-table.bdt td.bc{padding:2px 0;height:24px;border-left-color:transparent;border-right-color:transparent;cursor:default}
-table.bdt td.bm1{border-left:2px solid #64748b!important}table.bdt td.bj1{border-left:1px dashed #cbd5e1!important}
+table.bdt td.bc{padding:2px 0;height:24px;border-left:1px solid #000;border-right:1px solid #000;cursor:default}table.bdt th.bdh{border-left:1px solid #000;border-right:1px solid #000}table.bdt td.bc[data-a]{cursor:cell}table.bdt td.bc[data-a]:hover{background:#dbeafe}.bnmode table.bdt td.bc,.bnmode table.bdt th.bdh{cursor:copy}.bnmode table.bdt td.bc:hover,.bnmode table.bdt th.bdh:hover{background:#fef3c7}
+
 table.bdt td.bsun{background:#fdf3f3}table.bdt td.bsat{background:#f3f7fd}table.bdt td.btd{background:#fff4c2}
 table.bdt tr.bmrow th{border-top:3px solid #475569;background:#eef2f7;font-size:11px;font-weight:600;padding:2px 0;line-height:1.15}table.bdt th.bmt{font-size:11px;text-align:center}table.bdt th.bmt b{font-size:16px}table.bdt th.bdh small{display:block;font-weight:400;font-size:10px;color:#64748b}table.bdt th.bdh.bsun{color:#dc2626;background:#fdecec}table.bdt th.bdh.bsat{color:#2563eb;background:#eaf1fd}table.bdt th.bdh.btd{background:#fde68a}table.bdt .bpad{background:#f1f5f9;border-color:#f1f5f9}.bcont{color:var(--bc);font-size:10px;margin-right:3px}.bcont.r{margin:0 0 0 3px;float:right}
 table.bdt tr.bfirst td,table.bdt tr.bfirst th{border-top:2px solid #94a3b8}
@@ -149,7 +149,7 @@ table.m th{background:var(--head)}
 code{background:#f1f3f5;padding:1px 4px;border-radius:3px}
 .printhead{display:none}
 td.rsel{background:#cfe0fb!important}
-td.nanch{position:relative}
+td.nanch,th.nanch{position:relative}
 .nbox{position:absolute;left:0;top:0;z-index:4;border:2px solid #dc2626;border-radius:2px;background:rgba(255,255,255,.96);resize:both;overflow:hidden;display:flex;min-width:40px;cursor:move;box-sizing:border-box}
 .nbox:focus{outline:none}.nbox.on{box-shadow:0 0 0 2px rgba(37,99,235,.35);z-index:6}.nbox.edit{cursor:text}
 .nbox.drag{opacity:.85;z-index:9;box-shadow:0 6px 18px rgba(0,0,0,.3)}
@@ -321,7 +321,7 @@ td.am input.c{background:#fffbea}.amx{color:#b45309;font-size:10px;vertical-alig
     <div class="sep"></div>
     <button data-v="master">マスタ・データ</button>
     <button data-v="link">連携設定</button>
-    <div class="foot"><div id="saved">未保存</div><div>Ver.0.1.8</div></div>
+    <div class="foot"><div id="saved">未保存</div><div>Ver.0.1.9</div></div>
   </nav>
   <main id="main"></main>
 </div>
@@ -860,7 +860,9 @@ function rYear(){
 const BK={ev:['イベント','#d97706'],trip:['出張','#2563eb'],abs:['長期不在','#7c3aed'],memo:['メモ','#4b5563']};
 const BCONF={ok:'確定',adj:'調整中',tbd:'未定'};
 const BPREC=[['d','日付'],['j0','上旬'],['j1','中旬'],['j2','下旬'],['m','月内（日未定）']];
-function board(){const B=(S.board??={items:[],memos:{}});B.items??=[];B.memos??={};return B}
+function board(){const B=(S.board??={items:[],memos:{}});B.items??=[];B.memos??={};B.notes??=[];return B}
+/* 何も書かれていない予定（セルのクリックで作って、そのまま閉じたもの）は消す */
+function bPrune(keep){const B=board();B.items=B.items.filter(x=>x.id===keep||x.title||x.names||x.note)}
 function bDate(e,isEnd){const[y,mo]=e.m.split('-').map(Number),last=new Date(y,mo,0).getDate();let a,b;
   if(e.p==='d'){a=b=Math.min(last,Math.max(1,+e.d||1))}else if(e.p==='j0'){a=1;b=10}else if(e.p==='j1'){a=11;b=20}else if(e.p==='j2'){a=21;b=last}else{a=1;b=last}
   return new Date(y,mo-1,isEnd?b:a)}
@@ -872,30 +874,31 @@ function bColorPick(it){const c=it.color||'';return `<span class="tcol">${TRIP_C
 const bAddM=(m,n)=>{const d=pd(m+'-01');return ymOf(new Date(d.getFullYear(),d.getMonth()+n,1))};
 function rBoard(){const B=board(),m0=U.bMonth,ms=[0,1,2].map(i=>bAddM(m0,i)),st=pd(ms[0]+'-01'),en=monthBounds(ms[2])[1],N=dayCount(st,en),days=[...Array(N)].map((_,i)=>addD(st,i)),dk=days.map(ds),tK=ds(today());
   const a=dk[0],z=dk[N-1];
-  let h=`<div class="bar"><h2>訓練部ボード</h2><button class="btn" data-a="bprev">◀ 前月</button><button class="btn" data-a="bnow">今月</button><button class="btn" data-a="bnext">次月 ▶</button><span class="lbl">${ms.map(m=>`${pd(m+'-01').getFullYear()}年${+m.slice(5)}月`).join('・').replace(/・(\d{4})年/g,(x,y)=>y===ms[0].slice(0,4)?'・':`・${y}年`)}</span><span class="sp"></span><button class="btn" data-a="print">印刷</button></div>`+printHead('訓練部ボード '+ms.map(m=>+m.slice(5)+'月').join('・'));
-  h+=`<p class="note noprint" style="margin-top:0">1か月以上先の、まだ確度の低い予定を書いておくボードです。ここに書いた内容は、週間・月間・年間には自動で入りません（確定した出張・イベントは「週間に送る」で写せます）。棒をクリックすると編集できます。</p>`;
+  let h=`<div class="bar"><h2>訓練部ボード</h2><button class="btn" data-a="bprev">◀ 前月</button><button class="btn" data-a="bnow">今月</button><button class="btn" data-a="bnext">次月 ▶</button><span class="lbl">${ms.map(m=>`${pd(m+'-01').getFullYear()}年${+m.slice(5)}月`).join('・').replace(/・(\d{4})年/g,(x,y)=>y===ms[0].slice(0,4)?'・':`・${y}年`)}</span><span class="sp"></span>${U.bNote?'<span class="sub" style="color:#b45309;font-weight:600">付箋を貼る日をクリックしてください</span>':''}<button class="btn ${U.bNote?'on':''}" data-a="bNoteMode" title="押してから日のセルをクリックすると、そこに付箋を貼ります">＋付箋</button><button class="btn" data-a="print">印刷</button></div>`+printHead('訓練部ボード '+ms.map(m=>+m.slice(5)+'月').join('・'));
+  h+=`<p class="note noprint" style="margin-top:0">1か月以上先の、まだ確度の低い予定を書いておくボードです。ここに書いた内容は、週間・月間・年間には自動で入りません（確定した出張・イベントは「週間に送る」で写せます）。空いている日のセルをクリックすると、その日に予定を追加できます。棒をクリックすると編集できます。付箋は「＋付箋」を押してから日をクリックして貼り、ドラッグで移動できます。</p>`;
   // 予定の棒（1か月＝横1段、1〜31日の列。3か月を上から下へ）
   const inR=it=>{const s=ds(bDate(it.s,false)),e=ds(bDate(it.e,true));return !(e<a||s>z)};
   const W=31,pxDay=1000/W,need=it=>{const t=(it.title||'（件名なし）')+(it.names||'');let w=0;for(const ch of t)w+=ch.charCodeAt(0)>255?13:7.5;return Math.ceil((w+(it.conf!=="ok"?44:0)+(it.sent?16:0)+24)/pxDay*1.3)};
-  h+=`<div class="tw bdw"><table class="g bdt"><colgroup><col style="width:84px">${'<col>'.repeat(W)}</colgroup><tbody>`;
+  h+=`<div class="tw bdw${U.bNote?' bnmode':''}"><table class="g bdt"><colgroup><col style="width:84px">${'<col>'.repeat(W)}</colgroup><tbody>`;
   ms.forEach((m,mi)=>{const[ma,mb]=monthBounds(m),n=mb.getDate(),mdays=[...Array(n)].map((_,i)=>addD(ma,i)),mk=mdays.map(ds),A=mk[0],Z=mk[n-1];
-    const dcls=i=>{const d=mdays[i],w=d.getDay();return (mk[i]===tK?' btd':'')+(!w||isHol(mk[i])?' bsun':w===6?' bsat':'')+(d.getDate()===11||d.getDate()===21?' bj1':'')};
+    const dcls=i=>{const d=mdays[i],w=d.getDay();return (mk[i]===tK?' btd':'')+(!w||isHol(mk[i])?' bsun':w===6?' bsat':'')};
     const pad=()=>W>n?`<td class="bpad" colspan="${W-n}"></td>`:'';
-    h+=`<tr class="bmrow"><th class="ln bmt">${pd(m+'-01').getFullYear()}年<br><b>${+m.slice(5)}月</b></th>${mdays.map((d,i)=>`<th class="bdh${dcls(i)}"${isHol(mk[i])?` title="${esc(holLabel(mk[i]))}"`:''}>${d.getDate()}<small>${WD[d.getDay()]}</small></th>`).join('')}${W>n?`<th class="bpad" colspan="${W-n}"></th>`:''}</tr>`;
+    h+=`<tr class="bmrow"><th class="ln bmt">${pd(m+'-01').getFullYear()}年<br><b>${+m.slice(5)}月</b></th>${mdays.map((d,i)=>`<th class="bdh${dcls(i)}" data-bd="${mk[i]}" data-be="${mk[i]}"${isHol(mk[i])?` title="${esc(holLabel(mk[i]))}"`:''}>${d.getDate()}<small>${WD[d.getDay()]}</small></th>`).join('')}${W>n?`<th class="bpad" colspan="${W-n}"></th>`:''}</tr>`;
     Object.entries(BK).forEach(([k,[lab,col]])=>{
       const its=B.items.filter(it=>{if(it.kind!==k)return false;const s=ds(bDate(it.s,false)),e=ds(bDate(it.e,true));return !(e<A||s>Z)}).sort((x,y)=>ds(bDate(x.s,false)).localeCompare(ds(bDate(y.s,false))));
       /* 短い予定は、名前を棒の右に出すので、その分の幅も空けて段に詰める */
       const vis=it=>{const s=bDate(it.s,false),e=bDate(it.e,true),s2=ds(s)<A?ma:s,len=dayCount(s2,e>mb?mb:e),nn=need(it),ve=len<nn/1.3?addD(s2,nn-1):e;return ds(ve)};
       const lanes=[];its.forEach(it=>{const s=ds(bDate(it.s,false));let L=lanes.find(l=>l.end<(s<A?A:s));if(!L){L={end:'',its:[]};lanes.push(L)}L.its.push(it);L.end=vis(it)});
       if(!lanes.length)lanes.push({its:[]});
+      const cell=i=>`<td class="bc${dcls(i)}" data-a="bCell" data-bk="${k}" data-bd="${mk[i]}" data-be="${mk[i]}" title="${+m.slice(5)}/${+mk[i].slice(8)} の${lab}を追加（クリック）"></td>`;
       lanes.forEach((L,li)=>{h+=`<tr class="blane${li===0?' bfirst':''}">`;
         if(li===0)h+=`<th class="ln bkh" rowspan="${lanes.length}" style="border-left:4px solid ${col}">${lab}<button class="btn sm noprint" data-a="bAdd" data-k="${k}" data-m="${m}" title="${+m.slice(5)}月の${lab}を追加">＋</button></th>`;
         let i=0;L.its.forEach(it=>{const s=ds(bDate(it.s,false)),e=ds(bDate(it.e,true)),ve=vis(it),si=Math.max(0,mk.indexOf(s<A?A:s)),ei0=mk.indexOf(e>Z?Z:e),ei=mk.indexOf(ve>Z?Z:ve),shortB=ei>ei0;
-          for(;i<si;i++)h+=`<td class="bc${dcls(i)}"></td>`;
+          for(;i<si;i++)h+=cell(i);
           const cl=s<A,cr=e>Z,lbl=`${esc(it.title||'（件名なし）')}${it.names?` <span class="bnm">${esc(it.names)}</span>`:''}`;
           const cls=`bbar c-${it.conf}${it.s.p!=='d'&&!cl?' fl':''}${it.e.p!=='d'&&!cr?' fr':''}${cl?' cl':''}${cr?' cr':''}${U.bSel===it.id?' sel':''}`,tip=esc((it.title||'')+(it.names?'（'+it.names+'）':'')+'\n'+bPeriod(it)+'・'+BCONF[it.conf]+(it.note?'\n'+it.note:'')),inner=`${it.conf!=='ok'?`<span class="bcf">${BCONF[it.conf]}</span>`:''}${it.sent?'<span class="bsent" title="週間に送り済み">✓</span>':''}${cl?'<span class="bcont">◀</span>':''}${lbl}`;
-          h+=`<td colspan="${ei-si+1}" class="bc bcb${dcls(si)}">${shortB?`<div class="bwrap" data-a="bSel" data-id="${it.id}" title="${tip}"><div class="${cls} bshort"${bStyle(it,`width:${(ei0-si+1)/(ei-si+1)*100}%;min-width:6px`)}></div><span class="blab">${inner}</span></div>`:`<div class="${cls}"${bStyle(it)} data-a="bSel" data-id="${it.id}" title="${tip}">${inner}${cr?'<span class="bcont r">▶</span>':''}</div>`}</td>`;i=ei+1});
-        for(;i<n;i++)h+=`<td class="bc${dcls(i)}"></td>`;
+          h+=`<td colspan="${ei-si+1}" class="bc bcb${dcls(si)}" data-bk="${k}" data-bd="${mk[si]}" data-be="${mk[ei]}">${shortB?`<div class="bwrap" data-a="bSel" data-id="${it.id}" title="${tip}"><div class="${cls} bshort"${bStyle(it,`width:${(ei0-si+1)/(ei-si+1)*100}%;min-width:6px`)}></div><span class="blab">${inner}</span></div>`:`<div class="${cls}"${bStyle(it)} data-a="bSel" data-id="${it.id}" title="${tip}">${inner}${cr?'<span class="bcont r">▶</span>':''}</div>`}</td>`;i=ei+1});
+        for(;i<n;i++)h+=cell(i);
         h+=pad()+'</tr>'})});
   });
   h+=`</tbody></table></div>`;
@@ -906,7 +909,7 @@ function rBoard(){const B=board(),m0=U.bMonth,ms=[0,1,2].map(i=>bAddM(m0,i)),st=
   // 一覧
   const all=B.items.filter(inR).sort((x,y)=>ds(bDate(x.s,false)).localeCompare(ds(bDate(y.s,false))));
   h+=`<div class="card"><h3>表示中の予定の一覧 <span class="sub">（${all.length}件）</span></h3><div class="tw" style="max-height:none"><table class="m stab wide blist"><thead><tr><th style="width:104px">種類</th><th>件名</th><th style="width:150px">人</th><th style="width:170px">期間</th><th style="width:70px">確度</th><th>メモ</th><th style="width:90px">週間へ</th></tr></thead><tbody>`;
-  h+=all.map(it=>`<tr data-a="bSel" data-id="${it.id}" class="${U.bSel===it.id?'on':''}"><td><span class="bdot" style="background:${it.color||BK[it.kind][1]}"></span>${BK[it.kind][0]}</td><td>${esc(it.title||'')}</td><td>${esc(it.names||'')}</td><td>${bPeriod(it)}</td><td>${BCONF[it.conf]}</td><td class="sub">${esc(it.note||'')}</td><td>${it.sent?`送り済み（${md(it.sent)}）`:''}</td></tr>`).join('')||'<tr><td colspan="7" class="sub">この3か月の予定はありません。左の「＋」から追加できます。</td></tr>';
+  h+=all.map(it=>`<tr data-a="bSel" data-id="${it.id}" class="${U.bSel===it.id?'on':''}"><td><span class="bdot" style="background:${it.color||BK[it.kind][1]}"></span>${BK[it.kind][0]}</td><td>${esc(it.title||'')}</td><td>${esc(it.names||'')}</td><td>${bPeriod(it)}</td><td>${BCONF[it.conf]}</td><td class="sub">${esc(it.note||'')}</td><td>${it.sent?`送り済み（${md(it.sent)}）`:''}</td></tr>`).join('')||'<tr><td colspan="7" class="sub">この3か月の予定はありません。日のセルをクリックするか、左の「＋」から追加できます。</td></tr>';
   h+=`</tbody></table></div></div>`;
   return h}
 function bEditor(it){const end=(w,e)=>`<span class="nw"><input type="month" data-ch="b${w}m" value="${e.m}"><select data-ch="b${w}p">${BPREC.map(([v,t])=>`<option value="${v}" ${v===e.p?'selected':''}>${t}</option>`).join('')}</select>${e.p==='d'?`<input class="t" style="width:42px" inputmode="numeric" data-ch="b${w}d" value="${e.d||''}">日`:''}</span>`;
@@ -1178,10 +1181,18 @@ function noteTd(rid,ck){const i=main.querySelector(`input.c.g2[data-l="${rid}|${
   const any=main.querySelector(`input.c.g2[data-l^="${rid}|"]`);return any?any.parentElement:main.querySelector('input.c.g2')?.parentElement}
 function noteBar(n){const dots=(k,cur)=>NBC.map(c=>`<i data-${k}="${c}" class="${c===cur?'on':''}" style="background:${c}"></i>`).join('');
   return `<div class="nbar" data-nid="${n.id}"><span>枠</span>${dots('nb',nBc(n))}<span>文字</span>${dots('nt',nTc(n))}<b data-na="next" title="次週の同じ場所にコピー">次週へ</b><b data-na="del" title="削除（Delete）">削除</b></div>`}
-function placeNotes(){if(U.view!=='week'||U.wEdit)return;const wk=ds(U.weekStart);
-  wkNotes(wk).forEach(n=>{const td=noteTd(n.r,n.c);if(!td)return;td.classList.add('nanch');
+/* 付箋の置き場所（週間＝週ごとのセル、訓練部ボード＝日付） */
+function bNoteTd(d){return main.querySelector(`table.bdt th.bdh[data-bd="${d}"]`)}
+function nctx(){if(U.view==='board'){const B=board();return {list:B.notes,td:n=>bNoteTd(n.d),top:td=>td.offsetHeight,remove:n=>{B.notes=B.notes.filter(x=>x!==n)},
+    hit:x=>x.matches&&x.matches('table.bdt [data-bd]'),drop:(n,el,cx)=>{let d=el.dataset.bd;const span=el.colSpan||1;if(span>1){const r=el.getBoundingClientRect(),i=Math.max(0,Math.min(span-1,Math.floor((cx-r.left)/(r.width/span))));d=ds(addD(pd(d),i))}n.d=d}}}
+  const wk=ds(U.weekStart);return {list:wkNotes(wk),td:n=>noteTd(n.r,n.c),top:()=>0,remove:n=>{S.notes[wk]=wkNotes(wk).filter(x=>x!==n)},
+    hit:x=>x.matches&&(x.matches('input.c.g2')||(x.tagName==='TD'&&x.querySelector('input.c.g2'))),drop:(n,el)=>{const inp=el.matches('input')?el:el.querySelector('input.c.g2');if(inp){const[rid,ck]=inp.dataset.l.split('|');n.r=rid;n.c=ck}}}}
+function bAddNote(d){const n={id:'n'+rid6(),d,w:150,h:0,bc:'#ff0000',tc:'#000000',bg:'#ffffff',al:'center',fs:'auto',text:''};board().notes.push(n);U.bNote=false;save();U.noteSel=n.id;render();
+  const b=main.querySelector(`.nbox[data-id="${n.id}"]`);if(b)noteEdit(b)}
+function placeNotes(){if(!(U.view==='week'&&!U.wEdit)&&U.view!=='board')return;const X=nctx();
+  X.list.forEach(n=>{const td=X.td(n);if(!td)return;td.classList.add('nanch');
     const el=document.createElement('div');el.className='nbox'+(U.noteSel===n.id?' on':'');el.dataset.id=n.id;el.tabIndex=0;
-    const mh=Math.max(18,td.offsetHeight);el.style.cssText=`width:${n.w}px;height:${Math.max(n.h,mh)}px;min-height:${mh}px;border-color:${nBc(n)};color:${nTc(n)};background:${nBg(n)}`;
+    const mh=U.view==='board'?24:Math.max(18,td.offsetHeight);el.style.cssText=`top:${X.top(td)}px;width:${n.w}px;height:${Math.max(n.h,mh)}px;min-height:${mh}px;border-color:${nBc(n)};color:${nTc(n)};background:${nBg(n)}`;
     el.innerHTML=`<textarea readonly tabindex="-1" style="color:${nTc(n)};text-align:${nAl(n)}">${esc(n.text||'')}</textarea>`;
     td.appendChild(el);
     new ResizeObserver(()=>{fitNote(el,n);const w=el.offsetWidth,h=el.offsetHeight;if(w&&h&&(w!==n.w||h!==n.h)){n.w=w;n.h=h;clearTimeout(NT[n.id]);NT[n.id]=setTimeout(save,400)}}).observe(el);fitNote(el,n)});
@@ -1192,7 +1203,7 @@ function fitNote(el,n){const ta=el.querySelector('textarea');if(!ta)return;const
   let fsz;if(nFs(n)==='auto'){let lo=8,hi=Math.max(8,Math.min(72,H));ta.style.fontSize=hi+'px';if(ch()<=H&&ta.scrollWidth<=W)lo=hi;else{while(hi-lo>0.5){const m=(lo+hi)/2;ta.style.fontSize=m+'px';if(ch()<=H&&ta.scrollWidth<=W)lo=m;else hi=m}}fsz=Math.floor(lo*2)/2}else fsz=+nFs(n);
   ta.style.fontSize=fsz+'px';const c=ch();const pad=Math.max(0,(H-c)/2);ta.style.paddingTop=pad+'px';ta.style.height=H+'px'}
 main.addEventListener('input',e=>{const b=e.target.closest&&e.target.closest('.nbox');if(!b||e.target.tagName!=='TEXTAREA')return;const n=noteById(b.dataset.id);if(n)fitNote(b,n)});
-function noteById(id){return wkNotes(ds(U.weekStart)).find(n=>n.id===id)}
+function noteById(id){return nctx().list.find(n=>n.id===id)}
 function selNote(id){U.noteSel=id;U.noteFocus=!!id;rerender()}
 function noteEdit(box){const ta=box.querySelector('textarea');box.classList.add('edit');ta.readOnly=false;ta.tabIndex=0;ta.focus();const l=ta.value.length;ta.setSelectionRange(l,l)}
 function addNote(){const g=gridCtx(),p=U.nanc||[0,0],r=g.rows[Math.min(p[0],g.rows.length-1)],c=g.cols[Math.min(p[1],g.cols.length-1)];
@@ -1204,7 +1215,7 @@ main.addEventListener('input',e=>{const b=e.target.closest('.nbox');if(!b||e.tar
 main.addEventListener('focusout',e=>{const b=e.target.closest&&e.target.closest('.nbox');if(b&&e.target.tagName==='TEXTAREA'&&b.classList.contains('edit')){b.classList.remove('edit');e.target.readOnly=true;e.target.tabIndex=-1;const n=noteById(b.dataset.id);if(n){n.text=e.target.value;save()}}});
 main.addEventListener('dblclick',e=>{const b=e.target.closest('.nbox');if(!b||e.target.closest('.nbar'))return;e.stopPropagation();if(U.noteSel!==b.dataset.id){U.noteSel=b.dataset.id;render();}const b2=main.querySelector(`.nbox[data-id="${b.dataset.id}"]`);if(b2)noteEdit(b2)},true);
 main.addEventListener('click',e=>{const nb=e.target.closest('.nbar'),b=e.target.closest('.nbox')||(nb&&main.querySelector(`.nbox[data-id="${nb.dataset.nid}"]`));
-  if(!b){if(U.noteSel&&!e.target.closest('[data-a="addNote"]')){U.noteSel=null;main.querySelectorAll('.nbox.on').forEach(x=>x.classList.remove('on'));main.querySelectorAll('.nbar').forEach(x=>x.remove())}return}
+  if(!b){if(U.noteSel&&!e.target.closest('[data-a="addNote"],[data-a="bNoteMode"]')){U.noteSel=null;main.querySelectorAll('.nbox.on').forEach(x=>x.classList.remove('on'));main.querySelectorAll('.nbar').forEach(x=>x.remove())}return}
   const n=noteById(b.dataset.id);if(!n)return;const wk=ds(U.weekStart);
   const cb=e.target.closest('[data-nb]'),ct=e.target.closest('[data-nt]'),na=e.target.closest('[data-na]');
   if(cb){n.bc=cb.dataset.nb;save();U.noteFocus=true;rerender();return}
@@ -1218,7 +1229,7 @@ function nmOpen(n,x,y){nmClose();nmAt=Date.now();const m=document.createElement(
   const dots=(k,arr,cur)=>arr.map(c=>`<i data-${k}="${c}" class="${c===cur?'on':''}" style="background:${c}"></i>`).join('');
   m.innerHTML=`<div class="nmr"><span>枠の色</span>${dots('nb',NBC,nBc(n))}</div><div class="nmr"><span>文字の色</span>${dots('nt',NBC,nTc(n))}</div><div class="nmr"><span>背景色</span>${dots('ng',NBG,nBg(n))}</div>
   <div class="nmr"><span>文字サイズ</span>${NFS.map(([v,t])=>`<b data-fs="${v}" class="${nFs(n)===v?'on':''}">${t}</b>`).join('')}</div><div class="nmr"><span>文字の寄せ</span>${[['left','左'],['center','中央'],['right','右']].map(([v,t])=>`<b data-al="${v}" class="${nAl(n)===v?'on':''}">${t}</b>`).join('')}</div><hr>
-  <div class="nmi" data-mi="edit">文字を入力<small>ダブルクリック</small></div><div class="nmi" data-mi="copy">コピー<small>Ctrl+C</small></div><div class="nmi" data-mi="cut">切り取り（移動）<small>Ctrl+X</small></div><div class="nmi" data-mi="next">次週の同じ場所にコピー</div><hr><div class="nmi dng" data-mi="del">削除<small>Delete</small></div>`;
+  <div class="nmi" data-mi="edit">文字を入力<small>ダブルクリック</small></div>${U.view==='week'?'<div class="nmi" data-mi="copy">コピー<small>Ctrl+C</small></div><div class="nmi" data-mi="cut">切り取り（移動）<small>Ctrl+X</small></div><div class="nmi" data-mi="next">次週の同じ場所にコピー</div>':''}<hr><div class="nmi dng" data-mi="del">削除<small>Delete</small></div>`;
   document.body.appendChild(m);const r=m.getBoundingClientRect();m.style.left=Math.min(x,innerWidth-r.width-6)+'px';m.style.top=Math.min(y,innerHeight-r.height-6)+'px'}
 main.addEventListener('contextmenu',e=>{const sel=e.target.closest('table.apbox td')?.querySelector('select[data-ch="apVal"]');if(!sel)return;e.preventDefault();nmClose();
   const m=document.createElement('div');m.id='nmenu';m.innerHTML=`<div class="nmi" data-apclr="1">取消（空欄に戻す）</div>`;document.body.appendChild(m);nmAt=Date.now();m.style.left=e.clientX+'px';m.style.top=e.clientY+'px';
@@ -1237,19 +1248,23 @@ document.addEventListener('click',e=>{const m=e.target.closest('#nmenu');if(!m)r
   else if(v==='copy'||v==='cut'){if(b){b.focus();document.execCommand(v)}}
   else if(v==='next'){wkNotes(ds(addD(U.weekStart,7))).push({id:'n'+rid6(),r:n.r,c:n.c,w:n.w,h:n.h,bc:n.bc,tc:n.tc,bg:n.bg,al:n.al,fs:n.fs,text:n.text});save();toast('次週の同じ場所に付箋をコピーしました')}
   else if(v==='del')delNote(n)});
-function delNote(n){const wk=ds(U.weekStart);S.notes[wk]=wkNotes(wk).filter(x=>x!==n);if(U.noteSel===n.id)U.noteSel=null;save();rerender();toast('付箋を削除しました')}
+function delNote(n){nctx().remove(n);if(U.noteSel===n.id)U.noteSel=null;save();rerender();toast('付箋を削除しました')}
 main.addEventListener('keydown',e=>{const b=e.target.closest&&e.target.closest('.nbox');if(!b||b.classList.contains('edit')||e.target!==b)return;const n=noteById(b.dataset.id);if(!n)return;
   if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();delNote(n)}
   else if(e.key==='Enter'||e.key==='F2'){e.preventDefault();noteEdit(b)}
   else if(e.key==='Escape'){U.noteSel=null;rerender()}});
 /* 付箋のコピー・切り取り（選んだ付箋にフォーカスがあるとき） */
-document.addEventListener('copy',e=>{const b=document.activeElement&&document.activeElement.matches&&document.activeElement.matches('.nbox:not(.edit)')?document.activeElement:null;if(!b)return;const n=noteById(b.dataset.id);if(!n)return;
+document.addEventListener('copy',e=>{if(U.view!=='week')return;const b=document.activeElement&&document.activeElement.matches&&document.activeElement.matches('.nbox:not(.edit)')?document.activeElement:null;if(!b)return;const n=noteById(b.dataset.id);if(!n)return;
   e.clipboardData.setData('text/plain',NMARK+JSON.stringify({w:n.w,h:n.h,bc:n.bc,tc:n.tc,bg:n.bg,al:n.al,fs:n.fs,text:n.text}));e.preventDefault();e.stopImmediatePropagation();toast('付箋をコピーしました。貼り付けたいセルを選んで Ctrl+V')},true);
-document.addEventListener('cut',e=>{const b=document.activeElement&&document.activeElement.matches&&document.activeElement.matches('.nbox:not(.edit)')?document.activeElement:null;if(!b)return;const n=noteById(b.dataset.id);if(!n)return;
+document.addEventListener('cut',e=>{if(U.view!=='week')return;const b=document.activeElement&&document.activeElement.matches&&document.activeElement.matches('.nbox:not(.edit)')?document.activeElement:null;if(!b)return;const n=noteById(b.dataset.id);if(!n)return;
   e.clipboardData.setData('text/plain',NMARK+JSON.stringify({w:n.w,h:n.h,bc:n.bc,tc:n.tc,bg:n.bg,al:n.al,fs:n.fs,text:n.text}));e.preventDefault();e.stopImmediatePropagation();
   const wk=ds(U.weekStart);S.notes[wk]=wkNotes(wk).filter(x=>x!==n);U.noteSel=null;save();rerender();toast('付箋を切り取りました。移動先のセルを選んで Ctrl+V')},true);
 document.addEventListener('paste',e=>{if(!(U.view==='week'&&!U.wEdit&&e.target.matches&&e.target.matches('input.c.g2')))return;const t=e.clipboardData.getData('text/plain')||'';if(!t.startsWith(NMARK))return;
   e.preventDefault();e.stopImmediatePropagation();let src;try{src=JSON.parse(t.slice(NMARK.length))}catch(_){return}noteAtCell(src,e.target);toast('付箋を貼り付けました')},true);
+/* 訓練部ボード：「＋付箋」のあとに日（見出し・空きセル・棒のどこでも）をクリックすると、その日に付箋を貼る */
+main.addEventListener('click',e=>{if(U.view!=='board'||!U.bNote||e.target.closest('.nbox'))return;const el=e.target.closest('table.bdt [data-bd]');if(!el)return;
+  e.preventDefault();e.stopPropagation();let d=el.dataset.bd;const span=el.colSpan||1;if(span>1){const r=el.getBoundingClientRect();d=ds(addD(pd(d),Math.max(0,Math.min(span-1,Math.floor((e.clientX-r.left)/(r.width/span))))))}bAddNote(d)},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&U.view==='board'&&U.bNote){U.bNote=false;render()}});
 /* ドラッグで移動（離したセルに吸着）。右下の角はサイズ変更 */
 main.addEventListener('mousedown',e=>{const box=e.target.closest('.nbox');if(!box||box.classList.contains('edit')||e.target.closest('.nbar')||e.button!==0)return;
   const rc=box.getBoundingClientRect();if(e.clientX>rc.right-14&&e.clientY>rc.bottom-14)return; // サイズ変更つまみ
@@ -1257,9 +1272,8 @@ main.addEventListener('mousedown',e=>{const box=e.target.closest('.nbox');if(!bo
   const mv=ev=>{if(!moved&&Math.abs(ev.clientX-sx)+Math.abs(ev.clientY-sy)<4)return;moved=true;box.classList.add('drag');box.style.transform=`translate(${(ev.clientX-sx)/zf()}px,${(ev.clientY-sy)/zf()}px)`};
   const up=()=>{document.removeEventListener('mousemove',mv);document.removeEventListener('mouseup',up);
     if(!moved){if(U.noteSel!==n.id)selNote(n.id);return}
-    const r=box.getBoundingClientRect();box.style.visibility='hidden';const hit=document.elementsFromPoint(r.left+4,r.top+Math.min(8,r.height/2)).find(x=>x.matches&&(x.matches('input.c.g2')||(x.tagName==='TD'&&x.querySelector('input.c.g2'))));box.style.visibility='';
-    const inp=hit&&(hit.matches('input')?hit:hit.querySelector('input.c.g2'));
-    if(inp){const[rid,ck]=inp.dataset.l.split('|');n.r=rid;n.c=ck;save()}
+    const r=box.getBoundingClientRect();box.style.visibility='hidden';const X=nctx(),px=r.left+4,hit=document.elementsFromPoint(px,r.top+Math.min(8,r.height/2)).find(X.hit);box.style.visibility='';
+    if(hit){X.drop(n,hit,px);save()}
     U.noteSel=n.id;U.noteFocus=true;rerender()};
   document.addEventListener('mousemove',mv);document.addEventListener('mouseup',up)});
 
@@ -1274,7 +1288,7 @@ function applyTerms(root){const L=term('line'),Q=term('quota');if(L===TERM_DEF.l
   let nd;while((nd=w.nextNode())){if(nd.nodeType===3){const v=conv(nd.nodeValue);if(v!==nd.nodeValue)nd.nodeValue=v}else{for(const a of['title','placeholder']){const o=nd.getAttribute&&nd.getAttribute(a);if(o){const v=conv(o);if(v!==o)nd.setAttribute(a,v)}}}}
   root.querySelectorAll('select[data-ch="dashLine"] option[value="all"],select[data-ch="mgLine"] option[value="all"]').forEach(o=>o.textContent=conv(o.textContent));
   root.querySelectorAll('input[placeholder]').forEach(i=>{const v=conv(i.placeholder);if(v!==i.placeholder)i.placeholder=v})}
-const APP_VER='0.1.8';
+const APP_VER='0.1.9';
 const zf=()=>(((S.settings||{}).disp||{}).scale||100)/100;
 const appName=()=>(S.settings&&S.settings.appName)||'生産計画管理';
 function applyDisp(){const D=(S.settings&&S.settings.disp)||{},r=document.documentElement.style;
@@ -1622,6 +1636,7 @@ function render(){
   applyTerms(main);
   phDecorate();
   if(U.view==='week'&&!U.wEdit){placeNotes();paintNsel()}
+  if(U.view==='board')placeNotes();
 }
 function rerender(){
   const a=document.activeElement;let sel=null;
@@ -1818,7 +1833,12 @@ const ACT={
   tripColor:el=>{const T=(S.trips||[]).find(x=>x.id===el.dataset.id);if(!T)return false;if(el.dataset.c)T.color=el.dataset.c;else delete T.color;save()},
   bprev:()=>{U.bMonth=bAddM(U.bMonth,-1)},bnext:()=>{U.bMonth=bAddM(U.bMonth,1)},bnow:()=>{U.bMonth=ymOf(today())},
   bAdd:el=>{const m=el.dataset.m||bAddM(U.bMonth,1),it={id:'b'+rid6(),kind:el.dataset.k,title:'',names:'',s:{m,p:'m'},e:{m,p:'m'},conf:'tbd',color:'',note:''};board().items.push(it);U.bSel=it.id;save()},
-  bSel:el=>{U.bSel=U.bSel===el.dataset.id?null:el.dataset.id},bClose:()=>{U.bSel=null},
+  bSel:el=>{U.bSel=U.bSel===el.dataset.id?null:el.dataset.id;bPrune(U.bSel);save()},bClose:()=>{U.bSel=null;bPrune();save()},
+  bNoteMode:()=>{U.bNote=!U.bNote},
+  bCell:el=>{const d=el.dataset.bd,k=el.dataset.bk;if(!d)return false;
+    if(U.bNote){bAddNote(d);return false}
+    bPrune();const e={m:d.slice(0,7),p:'d',d:+d.slice(8)},it={id:'b'+rid6(),kind:k,title:'',names:'',s:{...e},e:{...e},conf:'tbd',color:'',note:''};board().items.push(it);U.bSel=it.id;save();render();
+    const t=main.querySelector('.bed [data-ch="bTitle"]');if(t){t.scrollIntoView({block:'nearest'});t.focus()}return false},
   bDel:()=>{const B=board(),it=B.items.find(x=>x.id===U.bSel);if(!it||!confirm(`「${it.title||BK[it.kind][0]}」を削除します。よろしいですか？`))return false;B.items=B.items.filter(x=>x!==it);U.bSel=null;save()},
   bDup:()=>{const B=board(),it=B.items.find(x=>x.id===U.bSel);if(!it)return false;const c=JSON.parse(JSON.stringify(it));c.id='b'+rid6();delete c.sent;B.items.push(c);U.bSel=c.id;save()},
   bColor:el=>{const it=board().items.find(x=>x.id===U.bSel);if(!it)return false;it.color=el.dataset.c||'';save()},
