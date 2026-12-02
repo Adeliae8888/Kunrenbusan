@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>生産計画管理 Ver.0.1.5</title>
+<title>生産計画管理 Ver.0.1.6</title>
 <style>
 :root{
   --bg:#f4f5f7;--panel:#fff;--ink:#1f2933;--muted:#6b7280;--line:#d5d9df;--head:#eceff3;
@@ -212,14 +212,6 @@ table.sm td.r{text-align:right;white-space:nowrap}
 table.sm tr.tot td{background:#f6f7f9}
 table.mp .qbar{margin:0}
 .mhalf{margin-bottom:10px}
-.mcalw{max-height:none;margin-bottom:12px}table.mcal{table-layout:fixed;width:100%}table.mcal td{vertical-align:top;text-align:left;padding:2px 4px;cursor:pointer;font-size:12px}
-table.mcal tr.mcd td{border-top:3px solid #64748b;padding-top:3px}table.mcal tr.mcd th{border-top:3px solid #64748b}
-table.mcal td.om{opacity:.45}table.mcal td.msel{background:#e0ecff!important;box-shadow:inset 0 0 0 2px #2563eb}
-table.mcal .dn{font-size:14px;margin-right:4px}table.mcal tr.mcs td{font-size:11px}table.mcal tr.mcm td{font-size:11px;color:#475569;cursor:default}
-table.mcal tr.band td{cursor:default}table.mcal th.pcol{font-size:12px}table.mcal .lk{cursor:pointer;color:#2563eb;text-decoration:underline;font-weight:400;font-size:11px}
-.lch{display:inline-block;border:1px solid;border-radius:4px;padding:0 4px;margin:1px 2px 1px 0;font-size:11px;background:#fff;white-space:nowrap}.lch b{margin-left:2px}
-tr.mdrow>td{padding:8px!important;background:#f8fafc;cursor:default!important}.mdp .bar{margin-bottom:6px}.mdp .mdt{font-size:15px}.mdpb{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}.mdside{flex:1;min-width:360px}
-@media print{tr.mdrow{display:none}}
 table.mon thead th:not(.ln){min-width:42px}
 table.mon .pad{background:#f7f8fa}
 table.wk2 th.pcol{text-align:center;vertical-align:middle;border-right:2px solid #6b7280;border-left:3px solid #374151}
@@ -308,7 +300,7 @@ td.am input.c{background:#fffbea}.amx{color:#b45309;font-size:10px;vertical-alig
     <div class="sep"></div>
     <button data-v="master">マスタ・データ</button>
     <button data-v="link">連携設定</button>
-    <div class="foot"><div id="saved">未保存</div><div>Ver.0.1.5</div></div>
+    <div class="foot"><div id="saved">未保存</div><div>Ver.0.1.6</div></div>
   </nav>
   <main id="main"></main>
 </div>
@@ -341,7 +333,7 @@ function rnd1(v){return Math.round(v*10)/10}
 
 /* ===== データ ===== */
 let S;
-function blank(){return{version:1,settings:{fyStart:4},lines:[],quotas:{},monthPlan:{},dayPlan:{},actual:{},bizDays:{},weekCells:{},lists:{},wk2:null,baseH:{},holidays:{},holTypes:null,initPlan:{},initLock:{},notes:{},approvals:{},approvers:[],apRoles:['','',''],apNames:null,terms:{},staff:{or:{},tr:{}},trips:[],events:[],evTypes:null,staffNames:null,free:null,link:null,xls:null,actMonth:{},baseHm:{},dpWeeks:{},dpMig:0}}
+function blank(){return{version:1,settings:{fyStart:4},lines:[],quotas:{},monthPlan:{},dayPlan:{},actual:{},bizDays:{},weekCells:{},lists:{},wk2:null,baseH:{},holidays:{},holTypes:null,initPlan:{},initLock:{},notes:{},approvals:{},approvers:[],apRoles:['','',''],apNames:null,terms:{},staff:{or:{},tr:{}},trips:[],events:[],evTypes:null,staffNames:null,free:null,link:null,xls:null,actMonth:{},baseHm:{}}}
 const fyS=()=>S.settings.fyStart;
 const fyOf=d=>d.getMonth()+1>=fyS()?d.getFullYear():d.getFullYear()-1;
 const fyStartD=fy=>new Date(fy,fyS()-1,1);
@@ -378,23 +370,7 @@ const anyMP=(I,months,f)=>months.some(m=>I.some(l=>mpv(m,l,f)!=null));
 const anyIP=(I,months,f)=>months.some(m=>I.some(l=>gv('initPlan',m,l,f)!=null));
 function quotaOf(fy,l){const q=S.quotas[fy]||{};return ids(l).reduce((s,i)=>s+(+q[i]||0),0)}
 
-/* 日別の計画 s・h は週間表（＝月間カレンダー）から自動で数える。
-   週間表に入力のある週は、その週の7日分の S.dayPlan を s＝機数の合計、h＝s×その週の基準h で置き換える */
-/* 以前の版で月間に手入力した日別計画 s を、週間表（カレンダー）のセルに1回だけ移す（ライン名＋機数。ピリオドに順に割り振る） */
-function migrateDP(y){const lc=y.cdefs.find(c=>c.type==='line'),ic=y.cdefs.find(c=>c.type==='int');if(!lc||!ic)return;
-  const had=new Set(Object.keys(S.weekCells||{}).filter(w=>Object.keys(S.weekCells[w]).length)),byP=y.periods.map(P=>y.rows.filter(r=>r.p===P.id)).filter(a=>a.length),np=byP.length;
-  for(const k of Object.keys(S.dayPlan||{})){const d=pd(k),wk=ds(monday(d)),di=(d.getDay()+6)%7;if(had.has(wk))continue;const o=S.dayPlan[k];
-    const items=S.lines.filter(L=>o[L.id]&&o[L.id].s>0).map(L=>[L.name,Math.round(o[L.id].s)]);if(!items.length)continue;const cells=(S.weekCells[wk]??={});
-    items.forEach(([nm,n],i)=>{const r=byP[i%np][Math.floor(i/np)];if(!r)return;cells[r.id+'|'+di+':'+lc.id]=nm;cells[r.id+'|'+di+':'+ic.id]=String(n)})}}
-function syncDP(){const y=wk2();if(!y.cdefs.some(c=>c.type==='line'))return;if(!S.dpMig){migrateDP(y);S.dpMig=1}const done=(S.dpWeeks??={});
-  const has=wk=>S.weekCells[wk]&&Object.keys(S.weekCells[wk]).length>0;
-  const wks=new Set([...Object.keys(S.weekCells||{}).filter(has),...Object.keys(done)]);
-  wks.forEach(wk=>{const on=has(wk),w0=pd(wk);for(let d=0;d<7;d++){const k=ds(addD(w0,d)),sm=on?daySum(y,wk,d):{};
-      S.lines.forEach(L=>{const n=sm[L.id]||0;if(n){const b=baseH(wk,L.id);sv('dayPlan',k,L.id,'s',n);sv('dayPlan',k,L.id,'h',b?Math.round(n*b.v*100)/100:undefined)}else{sv('dayPlan',k,L.id,'s',undefined);sv('dayPlan',k,L.id,'h',undefined)}})}
-    if(on)done[wk]=1;else delete done[wk]});
-  for(const k of Object.keys(S.dayPlan||{})){const wk=ds(monday(pd(k)));if(!(S.weekCells[wk]&&Object.keys(S.weekCells[wk]).length))delete S.dayPlan[k]}}
 function save(){
-  try{syncDP()}catch(e){console.error(e)}
   try{localStorage.setItem(LS_KEY,JSON.stringify(S));const n=new Date();$('#saved').textContent='保存済み '+pad(n.getHours())+':'+pad(n.getMinutes())+':'+pad(n.getSeconds())}
   catch(e){$('#saved').textContent='保存できませんでした';console.error(e)}
 }
@@ -506,14 +482,13 @@ function cellInput(c,wk,key,ri,ci,merged){const v=(S.weekCells[wk]||{})[key]??''
   if(c.type==='line')return `<input ${a} title="クリックでライン名の候補を表示">`;
   return `<input ${a}>`;
 }
-function baseH(wk,lid){const B=S.baseH||{},all=Object.keys(B).sort(),ks=all.filter(k=>k<=wk);for(let i=ks.length-1;i>=0;i--){const v=B[ks[i]][lid];if(v!=null)return{v,own:ks[i]===wk,from:ks[i]}}
-  /* それより前の週は、最初に設定された値を使う */for(const k of all){const v=B[k][lid];if(v!=null)return{v,own:false,from:k}}return null}
+function baseH(wk,lid){const B=S.baseH||{},ks=Object.keys(B).filter(k=>k<=wk).sort();for(let i=ks.length-1;i>=0;i--){const v=B[ks[i]][lid];if(v!=null)return{v,own:ks[i]===wk,from:ks[i]}}return null}
 /* 月の基準h（1sあたり）。空欄の月は前の月を引き継ぐ。どの月にもなければ、その月1日を含む週の基準h */
 function baseHm(m,lid){const B=S.baseHm||{},ks=Object.keys(B).filter(k=>k<=m).sort();for(let i=ks.length-1;i>=0;i--){const v=B[ks[i]][lid];if(v!=null)return{v,own:ks[i]===m,from:ks[i]}}
   const w=baseH(ds(monday(pd(m+'-01'))),lid);return w?{v:w.v,own:false,from:'week'}:null}
 const hOfS=(m,l,s)=>{if(s==null)return undefined;const b=baseHm(m,l);return b?Math.round(s*b.v*100)/100:undefined};
 /* 月間の計画 h を s × 基準h で計算し直す（fromM 以降の月。s が入っているところだけ） */
-function mRecalcH(fromM,lid){['monthPlan'].forEach(t=>{for(const k in S[t]){const m=k.slice(0,7);if(m<fromM)continue;(lid?[lid]:Object.keys(S[t][k])).forEach(l=>{const v=gv(t,k,l,'s');if(v==null)return;sv(t,k,l,'h',hOfS(m,l,v))})}})}
+function mRecalcH(fromM,lid){['dayPlan','monthPlan'].forEach(t=>{for(const k in S[t]){const m=k.slice(0,7);if(m<fromM)continue;(lid?[lid]:Object.keys(S[t][k])).forEach(l=>{const v=gv(t,k,l,'s');if(v==null)return;sv(t,k,l,'h',hOfS(m,l,v))})}})}
 function daySum(y,wk,d){const lc=y.cdefs.find(c=>c.type==='line'),ic=y.cdefs.find(c=>c.type==='int'),cells=S.weekCells[wk]||{},res={};if(!lc)return res;
   y.rows.forEach(r=>{const nm=String(cells[r.id+'|'+d+':'+lc.id]||'').trim();if(!nm)return;const L=S.lines.find(x=>x.name===nm);if(!L)return;
     res[L.id]=(res[L.id]||0)+(ic?(+cells[r.id+'|'+d+':'+ic.id]||0):0)});return res}
@@ -735,7 +710,7 @@ function staffReport(ws,we){const wk=ds(ws),or=staffVal('or',wk),tr=staffVal('tr
 
 /* 出張の色（t.color）。帯は薄い背景＋濃い枠 */
 const TRIP_C=['#2563eb','#059669','#d97706','#dc2626','#7c3aed','#db2777','#0891b2','#4b5563'];
-function tripStyle(t){const c=t.color;if(!c||!/^#[0-9a-f]{6}$/i.test(c))return'';return ` style="background:${c}26;border-color:${c};border-left-color:${c}${'' }"`}
+function tripStyle(t){const c=t.color;if(!c||!/^#[0-9a-f]{6}$/i.test(c))return'';return ` style="background:${c}26;border-color:${c};border-left-color:${c}"`}
 function tripColorPick(t){const c=t.color||'';return `<span class="tcol noprint">${TRIP_C.map(x=>`<b class="${x===c?'on':''}" style="background:${x}" data-a="tripColor" data-id="${t.id}" data-c="${x}" title="この色にする"></b>`).join('')}<input type="color" data-ch="tripColorX" data-id="${t.id}" value="${c||'#2563eb'}" title="ほかの色を選ぶ">${c?`<i data-a="tripColor" data-id="${t.id}" data-c="" title="標準の色に戻す">×</i>`:''}</span>`}
 /* 出張・イベントの帯（週間表と状況報告の7日カレンダー） */
 function bandRows(days,n,cls=''){const ws=days[0],we=days[6],T=tripsOf(ws,we),E=eventsOf(ws,we),a=ds(ws),dk=days.map(ds);let h='';
@@ -751,42 +726,6 @@ function bandRows(days,n,cls=''){const ws=days[0],we=days[6],T=tripsOf(ws,we),E=
 
 /* ===== 月間計画 ===== */
 function unitSeg(){return `<span class="seg"><button class="btn ${U.unit==='h'?'on':''}" data-a="unit" data-u="h">作動時間 h</button><button class="btn ${U.unit==='s'?'on':''}" data-a="unit" data-u="s">ソーティー s</button></span>`}
-/* 月間カレンダー（週間計画と同じデータを月の形で表示。日をクリックでその日の入力欄） */
-function dayPeriods(y,wk,d){const lc=y.cdefs.find(c=>c.type==='line'),ic=y.cdefs.find(c=>c.type==='int'),cells=S.weekCells[wk]||{};
-  return y.periods.map(P=>{const m=new Map();if(lc)y.rows.filter(r=>r.p===P.id).forEach(r=>{const nm=String(cells[r.id+'|'+d+':'+lc.id]||'').trim();if(!nm)return;const n=ic?(+cells[r.id+'|'+d+':'+ic.id]||0):0;m.set(nm,(m.get(nm)||0)+n)});return{P,items:[...m]}})}
-function lineChip(nm,n){const L=S.lines.find(x=>x.name===nm),c=L?lineColor(L.id):'#6b7280';return `<span class="lch" style="border-color:${c};color:${c}">${esc(nm)}${n?`<b>×${n}</b>`:''}</span>`}
-const dayList=(a,b)=>{const o=[];for(let d=pd(a);ds(d)<=b;d=addD(d,1))o.push(ds(d));return o};
-function monthCal(m){const y=wk2(),[a,b]=monthBounds(m),st=monday(a),tK=ds(today()),all=S.lines.map(L=>L.id);const weeks=[];for(let w=st;w<=b;w=addD(w,7))weeks.push(w);
-  let h=`<div class="tw mcalw"><table class="g mcal"><colgroup><col style="width:58px">${'<col>'.repeat(7)}</colgroup><thead><tr><th class="ln pcol"></th>${[1,2,3,4,5,6,0].map(i=>`<th class="${i===0?'sun':i===6?'sat':''}">${WD[i]}</th>`).join('')}</tr></thead><tbody>`;
-  weeks.forEach(ws=>{const wk=ds(ws),days=[...Array(7)].map((_,i)=>addD(ws,i)),dk=days.map(ds),om=d=>ymOf(d)!==m?' om':'',sel=dk.includes(U.mDay);
-    const or=staffVal('or',wk),tr=staffVal('tr',wk),tot=or||tr?(or?or.v:0)+(tr?tr.v:0):null,T=tripsOf(ws,days[6]);
-    h+=`<tr class="mcd wtopb"><th class="ln pcol"><span class="lk" data-a="goWeek" data-k="${wk}" title="この週を週間計画で開く">${ws.getMonth()+1}/${ws.getDate()}〜</span></th>${days.map((d,i)=>`<td class="${dayCls(d)}${om(d)}${U.mDay===dk[i]?' msel':''}" data-a="mDay" data-k="${dk[i]}"><b class="dn">${d.getDate()}</b>${dk[i]===tK?'<span class="tag t">今日</span>':''}${isHol(dk[i])?`<span class="tag h" title="${esc(holLabel(dk[i]))}">${esc(holLabel(dk[i]).slice(0,6))}</span>`:''}</td>`).join('')}</tr>`;
-    const per=days.map((d,i)=>dayPeriods(y,wk,i));
-    y.periods.forEach((P,pi)=>{h+=`<tr class="mcp"><th class="ln pcol">${esc(P.name)}</th>${days.map((d,i)=>`<td class="${dayCls(d)}${om(d)}${U.mDay===dk[i]?' msel':''}" data-a="mDay" data-k="${dk[i]}">${per[i][pi].items.map(([nm,n])=>lineChip(nm,n)).join('')}</td>`).join('')}</tr>`});
-    h+=`<tr class="mcs"><th class="ln pcol">計</th>${days.map((d,i)=>{const x=shOf(wk,daySum(y,wk,i),all);return `<td class="${dayCls(d)}${om(d)}" data-a="mDay" data-k="${dk[i]}">${x.s?shTxt(x):'<span class="sub">—</span>'}</td>`}).join('')}</tr>`;
-    h+=`<tr class="mcm"><th class="ln pcol">人員</th>${days.map((d,i)=>{const out=new Set();T.filter(t=>(t.from||'')<=dk[i]&&(t.to||'9')>=dk[i]).forEach(t=>(t.names||[]).forEach(n=>out.add(n)));
-      return `<td class="${dayCls(d)}${om(d)}" title="在籍者数は週ごと（週間計画の社員の状況）">${tot!=null?`在籍 <b>${tot}</b>`:''}${out.size?`${tot!=null?' ／ ':''}出張 <b>${out.size}</b>${tot!=null?` ／ 残 <b>${tot-out.size}</b>`:''}`:''}</td>`}).join('')}</tr>`;
-    h+=bandRows(days,1);
-    if(sel)h+=`<tr class="mdrow"><td colspan="8">${mDayPanel(U.mDay)}</td></tr>`;
-  });
-  return h+`</tbody></table></div>`}
-function mDayPanel(k){const y=wk2(),d=pd(k),wk=ds(monday(d)),di=(d.getDay()+6)%7;
-  let h=`<div class="mdp"><div class="bar"><b class="mdt">${d.getMonth()+1}/${d.getDate()}(${WD[d.getDay()]})${isHol(k)?'　'+esc(holLabel(k)):''}</b><span class="sub">週間計画と同じデータです。ここで直すと週間計画にも反映されます。</span><span class="sp"></span><button class="btn sm" data-a="goWeek" data-k="${wk}">週間計画で開く</button><button class="btn sm" data-a="mDay" data-k="${k}">閉じる</button></div><div class="mdpb">`;
-  h+=y.cdefs.filter(c=>c.type==='list').map(c=>`<datalist id="dl_${c.id}">${(S.lists[c.id]||[]).map(o=>`<option value="${esc(o)}">`).join('')}</datalist>`).join('')+`<datalist id="dl_lines">${S.lines.map(L=>`<option value="${esc(L.name)}">`).join('')}</datalist><datalist id="dlStaff">${staffNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist>`;
-  h+=`<div class="tw" style="display:inline-block;max-height:none"><table class="g wk2 mdtab"><thead><tr><th class="ln pcol">ピリオド</th>${y.cdefs.map(c=>`<th class="ct-${c.type}" style="width:${cw(c)}px;min-width:${cw(c)}px">${esc(c.title)}</th>`).join('')}</tr></thead><tbody>`;
-  y.rows.forEach((r,ri)=>{const first=ri===0||y.rows[ri-1].p!==r.p,last=ri===y.rows.length-1||y.rows[ri+1].p!==r.p;h+=`<tr class="${first?'pf':''}${last?' pl':''}">`;
-    if(first){const n=y.rows.filter(x=>x.p===r.p).length,P=y.periods.find(p=>p.id===r.p)||{name:'?'};h+=`<th class="ln pcol" rowspan="${n}">${esc(P.name)}</th>`}
-    y.cdefs.forEach((c,ci)=>h+=`<td>${cellInput(c,wk,r.id+'|'+di+':'+c.id,ri,ci,false)}</td>`);h+='</tr>'});
-  h+=`</tbody></table></div><div class="mdside">`;
-  const E=(S.events||[]).filter(e=>e.date===k).sort((x,z)=>(x.time||'').localeCompare(z.time||''));
-  h+=`<div class="tch"><b>イベント</b><button class="btn sm" data-a="mEvAdd" data-k="${k}">＋追加</button></div><table class="m stab wide"><tbody>${E.map(e=>`<tr><td style="width:62px"><input class="t" style="width:52px" data-ch="evTime" data-id="${e.id}" value="${esc(e.time||'')}" placeholder="0830"></td>
-    <td style="width:120px"><select data-ch="evType" data-id="${e.id}"><option value=""></option>${[...new Set([...evTypes(),...(e.type?[e.type]:[])])].map(x=>`<option ${x===e.type?'selected':''}>${esc(x)}</option>`).join('')}</select></td>
-    <td><input class="t full" data-ch="evText" data-id="${e.id}" value="${esc(e.text||'')}"></td><td style="width:40px"><button class="btn dng sm" data-a="evDel" data-id="${e.id}">×</button></td></tr>`).join('')||'<tr><td class="sub">この日のイベントはありません</td></tr>'}</tbody></table>`;
-  const T=tripsOf(d,d);
-  h+=`<div class="tch" style="margin-top:10px"><b>出張</b><button class="btn sm" data-a="mTripAdd" data-k="${k}">＋追加</button></div><table class="m stab wide"><tbody>${T.map(t=>`<tr><td><div class="chips">${(t.names||[]).map((n,i)=>`<span class="chip nm">${esc(n)}<b data-a="tripNameDel" data-id="${t.id}" data-i="${i}" title="外す">×</b></span>`).join('')}<input class="t tn" list="dlStaff" data-ch="tripName" data-id="${t.id}" placeholder="＋名前"></div>${tripColorPick(t)}</td>
-    <td><input class="t full" data-ch="tripWhat" data-id="${t.id}" value="${esc(t.what||'')}" placeholder="内容"><div class="nw" style="margin-top:3px"><input type="date" data-ch="tripFrom" data-id="${t.id}" value="${t.from||''}"> 〜 <input type="date" data-ch="tripTo" data-id="${t.id}" value="${t.to||''}"></div></td>
-    <td style="width:40px"><button class="btn dng sm" data-a="tripDel" data-id="${t.id}">×</button></td></tr>`).join('')||'<tr><td class="sub">この日の出張はありません</td></tr>'}</tbody></table>`;
-  return h+`</div></div></div>`}
 /* 月間の上段：年間計画での今月分・今月の計画合計・今月の基準h */
 function monthTop(m){const fsx=v=>fmt(v,Number.isInteger(v)?0:1),[a0,b0]=monthBounds(m),from=ds(a0),to=ds(b0);
   let fb=false;const R=S.lines.map(L=>{const s=mpv(m,L.id,'s'),h=mpv(m,L.id,'h'),ini=(gv('monthPlan',m,L.id,'s')==null&&s!=null)||(gv('monthPlan',m,L.id,'h')==null&&h!=null);if(ini)fb=true;return[L,{s,h,ini}]});
@@ -794,14 +733,14 @@ function monthTop(m){const fsx=v=>fmt(v,Number.isInteger(v)?0:1),[a0,b0]=monthBo
   let a=`<div class="card tc hero mwk"><h3>年間計画での今月分</h3><div class="big"><span><b>${fsx(T.s)}</b> s</span><span><b>${fh(T.h)}</b> h</span></div><table class="m sm"><thead><tr><th>ライン</th><th>s</th><th>h</th></tr></thead><tbody>`;
   R.forEach(([L,x])=>a+=`<tr><td>${esc(L.name)}</td><td${cl(x)}>${x.s!=null?fsx(x.s):'—'}</td><td${cl(x)}>${x.h!=null?fh(x.h):'—'}</td></tr>`);
   a+=`<tr class="tot"><td><b>全ライン合計</b></td><td class="r"><b>${fsx(T.s)}</b></td><td class="r"><b>${fh(T.h)}</b></td></tr></tbody></table><div class="sub" style="margin-top:4px">年間計画の「修正計画」${fb?'（灰色＝当初計画）':''}</div></div>`;
-  let miss=false;const P=S.lines.map(L=>{const s=sumR0('dayPlan',[L.id],from,to,'s'),h=sumR0('dayPlan',[L.id],from,to,'h'),ms=s>0&&dayList(from,to).some(k=>gv('dayPlan',k,L.id,'s')&&gv('dayPlan',k,L.id,'h')==null);if(ms)miss=true;return[L,{s,h,ms}]}),PT=P.reduce((o,[,x])=>({s:o.s+x.s,h:o.h+x.h}),{s:0,h:0});
+  let miss=false;const P=S.lines.map(L=>{const s=sumR0('dayPlan',[L.id],from,to,'s'),h=sumR0('dayPlan',[L.id],from,to,'h'),ms=s>0&&!baseHm(m,L.id);if(ms)miss=true;return[L,{s,h,ms}]}),PT=P.reduce((o,[,x])=>({s:o.s+x.s,h:o.h+x.h}),{s:0,h:0});
   let b=`<div class="card tc hero"><h3>今月の計画合計</h3><div class="big"><span><b>${fs(PT.s)}</b> s</span><span><b>${fh(PT.h)}</b> h${miss?' <span title="基準h未設定のラインがあります">⚠</span>':''}</span></div><table class="m sm"><thead><tr><th>ライン</th><th>s</th><th>h</th></tr></thead><tbody>`;
   P.forEach(([L,x])=>b+=`<tr><td>${esc(L.name)}</td><td class="r">${fs(x.s)}</td><td class="r">${x.ms?'<span title="基準h未設定">⚠</span> ':''}${fh(x.h)}</td></tr>`);
-  b+=`<tr class="tot"><td><b>全ライン合計</b></td><td class="r"><b>${fs(PT.s)}</b></td><td class="r"><b>${fh(PT.h)}${miss?' ⚠':''}</b></td></tr></tbody></table><div class="sub" style="margin-top:4px">下のカレンダーの機数の合計</div></div>`;
+  b+=`<tr class="tot"><td><b>全ライン合計</b></td><td class="r"><b>${fs(PT.s)}</b></td><td class="r"><b>${fh(PT.h)}${miss?' ⚠':''}</b></td></tr></tbody></table><div class="sub" style="margin-top:4px">下の表の日別計画の合計</div></div>`;
   const be=U.bhmEdit;
-  let c=`<div class="card tc"><div class="tch"><h3>今月の基準h <span class="sub">（1sあたり・月計画用）</span></h3>${be?'<button class="btn pri sm" data-a="bhmDone">保存</button>':'<button class="btn sm" data-a="bhmEdit">変更</button>'}</div><table class="m sm"><tbody>`;
+  let c=`<div class="card tc"><div class="tch"><h3>今月の基準h <span class="sub">（1sあたり）</span></h3>${be?'<button class="btn pri sm" data-a="bhmDone">保存</button>':'<button class="btn sm" data-a="bhmEdit">変更</button>'}</div><table class="m sm"><tbody>`;
   S.lines.forEach(L=>{const x=baseHm(m,L.id),tip=x&&!x.own?(x.from==='week'?'週間計画の基準hを使っています':'前の月の値を引き継いでいます'):'';c+=`<tr><td>${esc(L.name)}</td><td class="r">${be?`<input class="t bhi" inputmode="decimal" data-ch="baseHm" data-id="${L.id}" value="${x&&x.own?x.v:''}" placeholder="${x?x.v:''}"> h`:x?`<span class="${x.own?'':'inh'}" title="${tip}">${fh(x.v)} h</span>`:'<span class="sub">未設定</span>'}</td></tr>`});
-  c+=`</tbody></table><div class="sub" style="margin-top:4px">${be?'空欄は前の月の値（灰色）を引き継ぎます':'灰色＝前の月（または週間）から引継ぎ'}<br>月計画（修正）の h ＝ s × この基準h<br>日ごとの h は週間計画の基準hで計算</div></div>`;
+  c+=`</tbody></table><div class="sub" style="margin-top:4px">${be?'空欄は前の月の値（灰色）を引き継ぎます':'灰色＝前の月（または週間）から引継ぎ'}<br>計画 h ＝ 計画 s × 基準h</div></div>`;
   return `<div class="wtop">${a}${b}${c}</div>`}
 function rMonth(){
   const m0=pd(U.month+'-01'),y=m0.getFullYear(),mo=m0.getMonth(),nd=new Date(y,mo+1,0).getDate();
@@ -810,9 +749,26 @@ function rMonth(){
   let h=banner()+pHead('月間計画','month',U.month,'<button class="btn" data-a="mprev">◀ 前月</button><button class="btn" data-a="mnow">今月</button><button class="btn" data-a="mnext">次月 ▶</button>',title,`（${fyLabel(fyOf(m0))}）`,tools())+printHead('月間計画 '+title+(apDone('month',U.month)?'（決）':'（案）'));
   if(!S.lines.length)return h+noLines();
   h+=monthTop(U.month);
-  const from=ds(days[0]),to=ds(days[nd-1]);
+  const from=ds(days[0]),to=ds(days[nd-1]),halves=[days.slice(0,15),days.slice(15)],W=16;
   const lineSets=[...S.lines.map(L=>[[L.id],L.name,true])];if(S.lines.length>1)lineSets.push([ids('all'),'全ライン合計',false]);
-  h+=monthCal(U.month);
+  const RL=[['plan','計画 s','dayPlan','s'],['act','実績 s','actual','s']],RT=[['plan','計画 s','dayPlan','s'],['plan','計画 h','dayPlan','h'],['act','実績 s','actual','s'],['act','実績 h','actual','h']];
+  // 日別の表（前半・後半の2段）
+  halves.forEach((hd,hi)=>{
+    h+=`<div class="tw mhalf"><table class="g mon"><thead><tr><th class="ln">ライン</th><th>区分</th>`;
+    for(let i=0;i<W;i++){const d=hd[i];h+=d?`<th class="${dayCls(d)}">${d.getDate()}<span class="sub">(${WD[d.getDay()]})</span></th>`:'<th class="pad"></th>'}
+    h+=`</tr></thead><tbody>`;
+    lineSets.forEach(([I,name,editable],li)=>{const RR=editable?RL:RT;
+      RR.forEach(([cls,lab,t,f],ki)=>{
+        h+=`<tr class="${cls}${ki===0?' grp':''}${editable?'':' tot'}">`;
+        if(ki===0)h+=`<th class="ln" rowspan="${RR.length}">${esc(name)}</th>`;
+        h+=`<td class="k">${lab}</td>`;
+        for(let i=0;i<W;i++){const d=hd[i];if(!d){h+='<td class="pad"></td>';continue}
+          const k=ds(d),c=dayCls(d),r=hi*1000+li*2+ki;
+          if(editable){let x=inp(t,k,I[0],f,r,i,'n');if(t==='dayPlan'){const ph=gv('dayPlan',k,I[0],'h');x=x.replace('autocomplete',`title="${ph!=null?'計画 '+fh(ph)+' h':'計画 h なし（基準h 未設定）'}" autocomplete`)}h+=`<td class="${c}">${x}</td>`}
+          else h+=`<td class="v ${c}">${anyR(t,I,k,k,f)?ff(f)(sumR(t,I,k,k,f)):''}</td>`}
+        h+='</tr>'})});
+    h+=`</tbody></table></div>`;
+  });
   // ラインごとのまとめ（s と h）
   const sh2='<th>s</th><th>h</th>';
   h+=`<div class="mrow"><div class="tw mhalf" style="display:inline-block;margin:0"><table class="g"><thead><tr><th class="ln" rowspan="2">ライン</th><th colspan="2">日別計画<br>合計</th><th colspan="2" class="ipv">当初計画</th><th colspan="2">月計画<br>（修正）</th><th colspan="2">実績<br>合計</th><th colspan="2">差<br>(実績−月計画)</th><th rowspan="2">達成率<br>(h)</th></tr><tr>${sh2.repeat(5)}</tr></thead><tbody>`;
@@ -821,7 +777,7 @@ function rMonth(){
     h+=`<tr class="${editable?'':'tot'}"><th class="ln">${esc(name)}</th><td class="v" style="color:var(--plan)">${fs(S_.dp)}</td><td class="v" style="color:var(--plan)">${fh(H.dp)}</td><td class="v ipv">${S_.ipAny?fs(S_.ip):''}</td><td class="v ipv">${H.ipAny?fh(H.ip):''}</td>`;
     h+=`<td>${editable?inp('monthPlan',U.month,I[0],'s',5000+li,0).replace('autocomplete','placeholder="'+(S_.ipAny?fs(S_.ip):'')+'" title="月計画を s で入力します（h は 今月の基準h から自動計算）。空欄のときは当初計画の値を使います" autocomplete'):(S_.mpAny?'<b>'+fs(S_.mp)+'</b>':'')}</td><td class="v">${H.mpAny?(editable?'':'<b>')+fh(H.mp)+(editable?'':'</b>'):''}</td>`;
     h+=`<td style="color:var(--act)"><b>${S_.acAny?fs(S_.ac):''}</b></td><td style="color:var(--act)"><b>${H.acAny?fh(H.ac):''}</b></td><td>${S_.acAny&&S_.mpAny?sgn(S_.ac-S_.mp,'s'):''}</td><td>${H.acAny&&H.mpAny?sgn(H.ac-H.mp,'h'):''}</td><td>${H.acAny&&H.mpAny?pct(H.ac,H.mp):''}</td></tr>`});
-  h+=`</tbody></table></div>${monthSideGraph()}</div><p class="note noprint">月間のカレンダーは週間計画と同じデータです。日の枠をクリックすると、その日のピリオドの表・イベント・出張をその場で入力できます（週間計画にも反映されます）。ピリオドごとの「ライン×機数」を数えて、日ごとの計画 s を自動で出し、h は週間計画の基準hで計算します。<br>「当初計画」（薄い字）は年度初めに立てた計画で、ここでは変更できません。「月計画（修正）」は s で入力し、h は「今月の基準h」から自動計算します。年間計画の「修正計画」に自動で反映されます（空欄のときは当初計画の値を使います）。</p>`;
+  h+=`</tbody></table></div>${monthSideGraph()}</div><p class="note noprint">日ごとの計画はソーティー（s）で入力します。計画 h は「今月の基準h」× s で自動計算します（日の欄にマウスを合わせると h が出ます）。全ライン合計の行には s と h の両方を出します（上段が1〜15日、下段が16日〜月末）。<br>「当初計画」（薄い字）は年度初めに立てた計画で、ここでは変更できません。「月計画（修正）」も s で入力し、h は自動計算です。年間計画の「修正計画」に自動で反映されます（空欄のときは当初計画の値を使います）。基準h を変えると、この月以降の計画 h を計算し直します。</p>`;
   return h;
 }
 
@@ -1226,7 +1182,7 @@ function applyTerms(root){const L=term('line'),Q=term('quota');if(L===TERM_DEF.l
   let nd;while((nd=w.nextNode())){if(nd.nodeType===3){const v=conv(nd.nodeValue);if(v!==nd.nodeValue)nd.nodeValue=v}else{for(const a of['title','placeholder']){const o=nd.getAttribute&&nd.getAttribute(a);if(o){const v=conv(o);if(v!==o)nd.setAttribute(a,v)}}}}
   root.querySelectorAll('select[data-ch="dashLine"] option[value="all"],select[data-ch="mgLine"] option[value="all"]').forEach(o=>o.textContent=conv(o.textContent));
   root.querySelectorAll('input[placeholder]').forEach(i=>{const v=conv(i.placeholder);if(v!==i.placeholder)i.placeholder=v})}
-const APP_VER='0.1.5';
+const APP_VER='0.1.6';
 const zf=()=>(((S.settings||{}).disp||{}).scale||100)/100;
 const appName=()=>(S.settings&&S.settings.appName)||'生産計画管理';
 function applyDisp(){const D=(S.settings&&S.settings.disp)||{},r=document.documentElement.style;
@@ -1479,7 +1435,7 @@ async function xlsFill(kind){const T=(S.xls||{})[kind];if(!T)throw new Error(`${
   if(files.has('[Content_Types].xml'))files.set('[Content_Types].xml',td.decode(files.get('[Content_Types].xml')).replace(/<Override[^>]*PartName="\/xl\/calcChain\.xml"[^>]*\/>/,''));
   if(files.has('xl/_rels/workbook.xml.rels'))files.set('xl/_rels/workbook.xml.rels',td.decode(files.get('xl/_rels/workbook.xml.rels')).replace(/<Relationship[^>]*Target="[^"]*calcChain\.xml"[^>]*\/>/,''));
   return{blob:await zip(files),n,unknown:[...unknown]}}
-async function xlsExport(kind){try{const r=await xlsFill(kind),now=new Date(),nm=fname('xls_'+kind,now);
+async function xlsExport(kind){try{const r=await xlsFill(kind),now=new Date(),nm0=fname('xls_'+kind,now),nm=/\.xlsm$/i.test(((S.xls||{})[kind]||{}).name||'')?nm0.replace(/\.xlsx$/,'.xlsm'):nm0;
     const a=document.createElement('a');a.href=URL.createObjectURL(r.blob);a.download=nm;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);
     toast(`Excel を出力しました（${nm}・${r.n}か所）`);if(r.unknown.length)alert(`マスターに、このアプリが知らない記号がありました（空欄で出力しました）：\n${r.unknown.map(k=>'{{'+k+'}}').join('\n')}\n\n打ち間違いがないか確かめてください。「記号表示」で使える記号を確認できます。`)}
   catch(e){alert('Excel を出力できませんでした：'+e.message)}}
@@ -1520,7 +1476,7 @@ async function xlsSample(kind){const {rows,w}=sampleRows(kind),docs=[[{t:'記号
     ['xl/_rels/workbook.xml.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
     ['xl/worksheets/sheet1.xml',sheetXml(rows,w)],['xl/worksheets/sheet2.xml',sheetXml(docs,[22,70])],['xl/styles.xml',styles]]);
   const blob=await zip(files),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`${XK[kind]}_マスター見本.xlsx`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
-function xlsImport(kind){const fi=$('#fileIn');fi.value='';fi.accept='.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+function xlsImport(kind){const fi=$('#fileIn');fi.value='';fi.accept='.xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12';
   fi.onchange=()=>{const f=fi.files[0];if(!f)return;f.arrayBuffer().then(async ab=>{const b=new Uint8Array(ab);const files=await unzip(b);if(!files.has('xl/workbook.xml'))throw new Error('Excel（.xlsx）のファイルではないようです');
     (S.xls??={})[kind]={name:f.name,b64:b64e(b),at:new Date().toISOString()};save();render();toast(`${XK[kind]}のマスターを取り込みました（${f.name}）`)}).catch(e=>alert('取り込めませんでした：'+e.message))};fi.click()}
 function xlsCard(){const X=S.xls||{};return `<div class="card"><h3>Excel出力のマスター</h3><p class="note">Excelのセルに {{WEEK}} のような「差し込み記号」を書いた表をマスターとして取り込むと、各計画の「Excel出力」で記号を実際の値に置き換えた .xlsx を作ります。書式・罫線・印刷設定はマスターのまま、文字だけが入ります。使える記号は、各計画の画面の「記号表示」か、見本のマスターの「記号一覧」シートで確かめられます。マスターはデータと一緒に保存されます。</p>
@@ -1528,7 +1484,6 @@ function xlsCard(){const X=S.xls||{};return `<div class="card"><h3>Excel出力�
 
 /* ---- 記号表示（画面の入力欄の上に記号を出す＋この画面の記号の一覧） ---- */
 function phOfInput(el){const t=el.dataset.t,k=el.dataset.k,l=el.dataset.l,f=el.dataset.f;const li=S.lines.findIndex(L=>L.id===l),LN=li>=0?'L'+(li+1):'';
-  if(t==='cell'&&U.view!=='week')return'';
   if(t==='cell'){const y=wk2(),[rid,dc]=l.split('|'),[d,cid]=dc.split(':'),r=y.rows.find(x=>x.id===rid);if(!r)return'';const pi=y.periods.findIndex(p=>p.id===r.p),rr=y.rows.filter(x=>x.p===r.p).indexOf(r),ci=y.cdefs.findIndex(c=>c.id===cid);return `D${+d+1}_P${pi+1}_R${n2(rr+1)}_C${n2(ci+1)}`}
   if((t==='dayPlan'||t==='actual')&&LN)return `DAY${k.slice(8)}_${LN}_${t==='dayPlan'?'P':'A'}${f.toUpperCase()}`;
   if(t==='monthPlan'&&LN)return `${LN}_MP_${f.toUpperCase()}`;
@@ -1598,7 +1553,7 @@ main.addEventListener('change',e=>{
     if(Number.isNaN(v)||(v!=null&&v<0)){t.classList.add('err');t.title='0以上の数値を入力してください';return}
     if(v!=null)v=t.dataset.f==='s'?Math.round(v):rnd1(v);
     sv(t.dataset.t,t.dataset.k,t.dataset.l,t.dataset.f,v);
-    if(t.dataset.t==='monthPlan'&&t.dataset.f==='s'&&U.view==='month')sv(t.dataset.t,t.dataset.k,t.dataset.l,'h',hOfS(t.dataset.k.slice(0,7),t.dataset.l,v));
+    if((t.dataset.t==='dayPlan'||t.dataset.t==='monthPlan')&&t.dataset.f==='s'&&U.view==='month')sv(t.dataset.t,t.dataset.k,t.dataset.l,'h',hOfS(t.dataset.k.slice(0,7),t.dataset.l,v));
     save();setTimeout(rerender,0);return;
   }
   const ch=t.dataset.ch;if(!ch)return;
@@ -1764,10 +1719,6 @@ const ACT={
   wTab:b=>{U.wTab=b.dataset.t;U.wEdit=false},
   cEdit:()=>{U.cEdit=!U.cEdit},
   tripColor:el=>{const T=(S.trips||[]).find(x=>x.id===el.dataset.id);if(!T)return false;if(el.dataset.c)T.color=el.dataset.c;else delete T.color;save()},
-  mDay:el=>{U.mDay=U.mDay===el.dataset.k?null:el.dataset.k},
-  goWeek:el=>{U.weekStart=pd(el.dataset.k);U.view='week';window.scrollTo(0,0)},
-  mTripAdd:el=>{(S.trips??=[]).push({id:'t'+rid6(),names:[],what:'',from:el.dataset.k,to:el.dataset.k});save()},
-  mEvAdd:el=>{(S.events??=[]).push({id:'e'+rid6(),date:el.dataset.k,time:'',type:'',text:''});save()},
   tripAdd:()=>{const ws=U.weekStart;(S.trips??=[]).push({id:'t'+rid6(),names:[],what:'',from:ds(ws),to:ds(ws)});save()},
   tripDel:b=>{const T=S.trips.find(x=>x.id===b.dataset.id);if(T&&(T.names.length||T.what)&&!confirm('この出張を削除しますか？'))return false;S.trips=S.trips.filter(x=>x!==T);save()},
   tripNameDel:b=>{const T=S.trips.find(x=>x.id===b.dataset.id);if(T){T.names.splice(+b.dataset.i,1);save()}},
