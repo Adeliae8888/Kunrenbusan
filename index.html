@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>生産計画管理 Ver.0.1.13</title>
+<title>生産計画管理 Ver.0.1.14</title>
 <style>
 :root{
   --bg:#f4f5f7;--panel:#fff;--ink:#1f2933;--muted:#6b7280;--line:#d5d9df;--head:#eceff3;
@@ -56,7 +56,7 @@ table.bdt tr.blane td.bc,table.bdt tr.blane th.bkh{border-top:0;border-bottom:0}
 .blist tr[data-a]{cursor:pointer}.blist tr.on td{background:#e0ecff}.bdot{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:middle}
 @media print{.bmemo textarea{display:none}.bmp{display:block!important;font-size:12px}}
 .wtab-hide{display:none}.printonly{display:none}
-.srep{display:grid;grid-template-columns:260px 1fr;gap:12px;align-items:start}.srep .card{margin:0}.sc1{grid-row:span 2}.sc4{grid-column:1/-1}
+.srep{display:grid;grid-template-columns:260px 1fr;gap:12px;align-items:start}.srep .card{margin:0}.sc1{grid-row:span 2}.sc4{grid-column:1/-1}select.psel{max-width:120px;font-size:12px}.bpp{display:inline-flex;gap:4px;align-items:center;flex-wrap:wrap}.trbar{display:inline-block;width:110px;height:8px;background:#e5e7eb;border-radius:4px;vertical-align:middle;overflow:hidden}.trbar i{display:block;height:100%;background:#2563eb}
 table.stab{border-collapse:collapse;width:100%}table.stab th,table.stab td{border:1px solid var(--line);padding:4px 6px;text-align:left;vertical-align:middle}table.stab thead th{background:#f3f4f6;font-size:12px}
 table.stab td.r{text-align:right}.big2{font-size:26px;font-weight:800}.big2 small{font-size:13px;font-weight:600}
 input.sn{width:60px;text-align:right;font-weight:700}input.t.full{width:100%;box-sizing:border-box}input.t.tn{width:90px}
@@ -328,7 +328,7 @@ td.am input.c{background:#fffbea}.amx{color:#b45309;font-size:10px;vertical-alig
     <div class="sep"></div>
     <button data-v="master">マスタ・データ</button>
     <button data-v="link">連携設定</button>
-    <div class="foot"><div id="saved">未保存</div><div>Ver.0.1.13</div></div>
+    <div class="foot"><div id="saved">未保存</div><div>Ver.0.1.14</div></div>
   </nav>
   <main id="main"></main>
 </div>
@@ -361,7 +361,7 @@ function rnd1(v){return Math.round(v*10)/10}
 
 /* ===== データ ===== */
 let S;
-function blank(){return{version:1,settings:{fyStart:4},lines:[],quotas:{},monthPlan:{},dayPlan:{},actual:{},bizDays:{},weekCells:{},lists:{},wk2:null,baseH:{},holidays:{},holTypes:null,initPlan:{},initLock:{},notes:{},approvals:{},approvers:[],apRoles:['','',''],apNames:null,terms:{},staff:{or:{},tr:{}},trips:[],events:[],evTypes:null,staffNames:null,free:null,link:null,xls:null,actMonth:{},baseHm:{},board:null,mEvents:null}}
+function blank(){return{version:1,settings:{fyStart:4},lines:[],quotas:{},monthPlan:{},dayPlan:{},actual:{},bizDays:{},weekCells:{},lists:{},wk2:null,baseH:{},holidays:{},holTypes:null,initPlan:{},initLock:{},notes:{},approvals:{},approvers:[],apRoles:['','',''],apNames:null,terms:{},staff:{or:{},tr:{}},trips:[],events:[],evTypes:null,staffNames:null,trn:{},people:[],peopleAt:null,free:null,link:null,xls:null,actMonth:{},baseHm:{},board:null,mEvents:null}}
 const fyS=()=>S.settings.fyStart;
 const fyOf=d=>d.getMonth()+1>=fyS()?d.getFullYear():d.getFullYear()-1;
 const fyStartD=fy=>new Date(fy,fyS()-1,1);
@@ -692,6 +692,28 @@ function freeT(){return(S.free??={cols:[{id:'f1',title:'項目',type:'text',w:16
 function freeRows(wk){const F=freeT();if(!F.rows[wk])F.rows[wk]=[...Array(5)].map(()=>({id:'q'+rid6(),v:{}}));return F.rows[wk]}
 const evTypes=()=>(S.evTypes??=EV_DEF.slice());
 const staffNames=()=>(S.staffNames??=[]);
+/* ===== 人（MRK の隊員）。名前はすべてこの一覧から選ぶ =====
+   一覧＝訓練部ボードとつないでいればボードの「人」、なければ MRK を読んだときの写し（S.people）。
+   イベントには people＝[人のid] と names＝表示名（名字。同じ名字がいればフルネーム）を持つ */
+const peopleAll=()=>{const B=board().people;return B&&B.length?B:(S.people||[])};
+const peopleAct=()=>peopleAll().filter(p=>p.active!==false);
+const pSn=n=>String(n||'').trim().split(/[\s　]+/)[0],pFull=n=>String(n||'').replace(/[\s　]+/g,'');
+function pDispK(p){return peopleAct().some(q=>q!==p&&pSn(q.name)===pSn(p.name))?pFull(p.name):pSn(p.name)}
+function pFind(t){const P=peopleAll();return P.find(p=>pDispK(p)===t)||P.find(p=>pFull(p.name)===t)||(P.filter(p=>pSn(p.name)===t).length===1?P.find(p=>pSn(p.name)===t):null)}
+function itPeopleIds(it){if(Array.isArray(it.people))return it.people.slice();return evNames(it).map(pFind).filter(Boolean).map(p=>p.id)}
+/* 一覧から選ぶ前に書かれた名前（一覧にない名前）は extra に残す */
+function itInit(it){if(Array.isArray(it.people))return;const ex=[];evNames(it).forEach(t=>{if(!pFind(t))ex.push(t)});it.extra=[...String(it.extra||'').split(/[・、,，]+/).map(x=>x.trim()).filter(Boolean),...ex].join('・')}
+function itSetPeople(it,ids){itInit(it);it.people=[...new Set(ids)];const ex=String(it.extra||'').split(/[・、,，]+/).map(x=>x.trim()).filter(Boolean);
+  it.names=[...it.people.map(id=>{const p=peopleAll().find(p=>p.id===id);return p?pDispK(p):''}).filter(Boolean),...ex].join('・')}
+/* 名前を1つ外す（並びは names の並び） */
+function itDelName(it,i){const n=evNames(it),t=n[i];if(t==null)return;const ids0=itPeopleIds(it);itInit(it);if(!Array.isArray(it.people))it.people=ids0;const p=pFind(t);if(p&&Array.isArray(it.people))it.people=it.people.filter(x=>x!==p.id);else if(!Array.isArray(it.people))it.people=itPeopleIds(it).filter(x=>!p||x!==p.id);
+  it.extra=String(it.extra||'').split(/[・、,，]+/).map(x=>x.trim()).filter(x=>x&&x!==t).join('・');itSetPeople(it,it.people)}
+function peopleSelect(it,ch){const P=peopleAct();if(!P.length)return `<span class="sub noprint">（名前は MRK の人から選びます。「人の一覧」で MRK を読んでください）</span>`;const sel=new Set(itPeopleIds(it)),G={};
+  P.filter(p=>!sel.has(p.id)).forEach(p=>(G[p.unit||'（所属なし）']??=[]).push(p));
+  return `<select class="psel noprint" data-ch="${ch}" data-id="${it.id}"><option value="">＋名前</option>${Object.entries(G).map(([u,l])=>`<optgroup label="${esc(u)}">${l.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}${p.rank?'（'+esc(p.rank)+'）':''}</option>`).join('')}</optgroup>`).join('')}</select>`}
+function mrkPeople(db){return (db.members||[]).filter(m=>m&&m.id&&m.name).map(m=>({id:m.id,name:String(m.name).trim(),kana:m.kana||'',rank:m.rank||'',unit:m.unit||'',role:Array.isArray(m.role)?m.role:m.role?[m.role]:[],active:m.active!==false,src:'mrk'}))}
+function pplSet(o,src){const db=mrkDB(o);if(!db||!Array.isArray(db.members))throw new Error('MRK のデータではないようです（隊員がありません）');S.people=mrkPeople(db);S.peopleAt={at:new Date().toISOString(),src};save()}
+
 /* 週間で見るイベント（共通のイベントから、週間に出すものを週の範囲で取り出す） */
 const evRange=it=>[ds(bDate(it.s,false)),ds(bDate(it.e,true))];
 function tripsOf(ws,we){const a=ds(ws),b=ds(we);return evExpand(evAll(),a,b).filter(it=>evPlace(it)==='trip'&&evShown(it,'week')).map(it=>{const[f,t]=evRange(it);return{id:it.id,it,names:evNames(it),what:it.title||'',from:f,to:t,color:it.color||(bRole(it.role)?bCol(it):''),src:it.src,fz:bFuzzy(it)}}).filter(t=>!(t.to<a)&&!(t.from>b)).sort((x,y)=>x.from.localeCompare(y.from))}
@@ -702,10 +724,12 @@ function staffReport(ws,we){const wk=ds(ws),or=staffVal('or',wk),tr=staffVal('tr
   const numIn=(k,x)=>`<input class="t sn" inputmode="numeric" data-ch="staffN" data-k="${k}" value="${x&&x.own?x.v:''}" placeholder="${x?x.v:''}">`;
   const D7=[...Array(7)].map((_,i)=>addD(ws,i));
   let h=`<div class="card" style="margin-bottom:12px"><h3>今週のカレンダー <span class="sub">（出張・イベント）</span></h3><div class="tw" style="max-height:none"><table class="g band7"><thead><tr><th class="ln pcol"></th>${D7.map(d=>`<th class="${dayCls(d)}">${d.getMonth()+1}/${d.getDate()}(${WD[d.getDay()]})</th>`).join('')}</tr></thead><tbody>${bandRows(D7,1)}</tbody></table></div></div>`;
-  h+=`<div class="bar noprint" style="margin:-4px 0 8px;justify-content:flex-end"><button class="btn sm ${U.cEdit?'on':''}" data-a="cEdit">${U.cEdit?'社員名の編集を閉じる':'社員名の編集'}</button> <button class="btn sm ${U.bSet?'on':''}" data-a="bSetOpen" title="イベントの種類（追加・削除・並べ替え）、表示先の初期値、記入者の立場">イベント設定</button></div>`;
+  h+=`<div class="bar noprint" style="margin:-4px 0 8px;justify-content:flex-end"><button class="btn sm ${U.cEdit?'on':''}" data-a="cEdit">${U.cEdit?'人の一覧を閉じる':'人の一覧（MRK）'}</button> <button class="btn sm ${U.bSet?'on':''}" data-a="bSetOpen" title="イベントの種類（追加・削除・並べ替え）、表示先の初期値、記入者の立場">イベント設定</button></div>`;
   if(U.bSet)h+=bSettings();
-  if(U.cEdit)h+=`<div class="card noprint" style="margin-bottom:12px"><h3>社員名の編集</h3><p class="note">1行に1つずつ入力します。出張者の名前は、この社員名から選ぶほか、自由に入力もできます。</p><div class="bar" style="align-items:flex-start;gap:24px">
-    <label class="note" style="display:flex;flex-direction:column;gap:3px"><b>社員名</b><textarea data-ch="staffNames" rows="6" style="width:180px;font:inherit">${esc(staffNames().join('\n'))}</textarea></label></div></div>`;
+  if(U.cEdit){const P=peopleAll(),G={};P.filter(p=>p.active!==false).forEach(p=>(G[p.unit||'（所属なし）']??=[]).push(p));const fromB=!!(board().people&&board().people.length);
+    h+=`<div class="card noprint" style="margin-bottom:12px"><h3>人の一覧（MRK）</h3><p class="note">名前はすべて、この一覧（MRK の隊員）から選びます。${fromB?'いまは訓練部ボードの「人」の一覧を使っています（ボードの設定で MRK から読み込みます）。':'MRK の保存データを読むと入れ替わります。'}</p>
+    ${fromB?'':`<div class="bar"><button class="btn pri sm" data-a="pplFile">MRK から読む</button><button class="btn sm" data-a="pplLs">このPCの MRK</button><span class="sub">${S.peopleAt?`前回：${esc(S.peopleAt.src)}（${esc(S.peopleAt.at.slice(0,16).replace('T',' '))}）`:''}</span></div>`}
+    ${Object.keys(G).length?Object.entries(G).map(([u,l])=>`<div style="margin:4px 0"><b>${esc(u)}</b>（${l.length}人）：${l.map(p=>esc(p.name)).join('、')}</div>`).join(''):'<p class="note">まだありません。</p>'}</div>`}
   h+=`<div class="srep"><div class="card sc1"><h3>在籍者</h3><table class="m stab"><tbody>
     <tr><th>部の在籍者数</th><td class="r big2">${or||tr?tot:'—'}<small> 名</small></td></tr>
     <tr><th>OR <span class="sub">（有資格）</span></th><td class="r">${numIn('or',or)} 名</td></tr>
@@ -714,11 +738,11 @@ function staffReport(ws,we){const wk=ds(ws),or=staffVal('or',wk),tr=staffVal('tr
   // 出張者
   const T=tripsOf(ws,we);
   h+=`<div class="card sc2"><div class="tch"><h3>出張者</h3><span><button class="btn sm noprint" data-a="go" data-v="link" title="勤務割から出張者・人数を取り込みます（連携設定）">勤務割から取込</button> <button class="btn sm noprint" data-a="tripAdd">＋出張を追加</button></span></div><table class="m stab wide"><thead><tr><th style="width:34%">名前</th><th>出張の内容</th><th style="width:300px">期間</th><th class="noprint" style="width:104px"></th></tr></thead><tbody>`;
-  h+=T.map(t=>`<tr><td><div class="chips">${(t.names||[]).map((n,i)=>`<span class="chip nm">${esc(n)}<b class="noprint" data-a="tripNameDel" data-id="${t.id}" data-i="${i}" title="外す">×</b></span>`).join('')}<input class="t tn noprint" list="dlStaff" data-ch="tripName" data-id="${t.id}" placeholder="＋名前"></div>${tripColorPick(t)}</td>
+  h+=T.map(t=>`<tr><td><div class="chips">${(t.names||[]).map((n,i)=>`<span class="chip nm">${esc(n)}<b class="noprint" data-a="tripNameDel" data-id="${t.id}" data-i="${i}" title="外す">×</b></span>`).join('')}${peopleSelect(t.it,'tripName')}</div>${tripColorPick(t)}</td>
     <td>${t.it.kind!==evKindFor('trip')?`<span class="chip evk">${esc(bKindName(t.it.kind))}</span>`:''}<input class="t full" data-ch="tripWhat" data-id="${t.id}" value="${esc(t.what||'')}" placeholder="例：〇〇工場 立会い"></td>
     <td class="nw">${t.fz?`<span>${bPeriod(t.it)}</span> <span class="sub noprint">（詳細で変更）</span>`:`<span class="noprint"><input type="date" data-ch="tripFrom" data-id="${t.id}" value="${t.from||''}"> 〜 <input type="date" data-ch="tripTo" data-id="${t.id}" value="${t.to||''}"></span><span class="printonly">${md(t.from)} 〜 ${md(t.to)}</span>`}</td>
     <td class="noprint"><button class="btn sm" data-a="bSel" data-id="${t.id}" title="確度・記入者・表示先などを編集">詳細</button> <button class="btn dng sm" data-a="tripDel" data-id="${t.id}">削除</button></td></tr>`).join('')||`<tr><td colspan="4" class="sub">この週の出張はありません</td></tr>`;
-  h+=`</tbody></table><datalist id="dlStaff">${staffNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div>`;
+  h+=`</tbody></table></div>`;
   // イベント
   const E=eventsOf(ws,we),days=[...Array(7)].map((_,i)=>ds(addD(ws,i)));
   h+=`<div class="card sc3"><div class="tch"><h3>特出すべきイベント</h3><button class="btn sm noprint" data-a="evAdd">＋イベントを追加</button></div><table class="m stab wide"><thead><tr><th style="width:130px">日付</th><th style="width:70px">時刻</th><th style="width:150px">種類</th><th>内容</th><th class="noprint" style="width:104px"></th></tr></thead><tbody>`;
@@ -727,6 +751,10 @@ function staffReport(ws,we){const wk=ds(ws),or=staffVal('or',wk),tr=staffVal('tr
     <td><select data-ch="evType" data-id="${e.id}">${board().kinds.map(k=>`<option value="${k.id}" ${k.id===e.it.kind?'selected':''}>${esc(k.name)}</option>`).join('')}</select></td>
     <td><input class="t full" data-ch="evText" data-id="${e.id}" value="${esc(e.title)}">${e.it.names?`<span class="sub">（${esc(e.it.names)}）</span>`:''}</td><td class="noprint"><button class="btn sm" data-a="bSel" data-id="${e.id}" title="人・確度・記入者・表示先などを編集">詳細</button> <button class="btn dng sm" data-a="evDel" data-id="${e.id}">削除</button></td></tr>`).join('')||`<tr><td colspan="5" class="sub">この週のイベントはありません</td></tr>`;
   h+=`</tbody></table></div>`;
+  /* 練成者の進捗（MRK から取り込んだその週の写し。なければ前の週の写しを薄く出す） */
+  {const T=trnOf(wk);h+=`<div class="card sc4"><div class="tch"><h3>練成者の進捗 <span class="sub">${T?`（MRK ${esc(T.at.slice(5,10).replace('-','/'))} 時点${T.wk!==wk?'・前の週の取込':''}）`:''}</span></h3><span class="noprint"><button class="btn sm" data-a="trnFile" title="MRK の保存データ（MRK_データ.json）から、受講中の人の進捗と R の回数をこの週に取り込みます">MRK から取込</button> <button class="btn sm" data-a="trnLs" title="同じPCのブラウザで開いた MRK から取り込みます">このPCの MRK</button></span></div>`;
+    h+=T&&T.rows.length?`<table class="m stab${T.wk!==wk?' sub':''}"><thead><tr><th>名前</th><th>課程</th><th style="width:300px">進捗</th><th style="width:70px">R</th></tr></thead><tbody>${T.rows.map(r=>`<tr><td>${esc(r.name)}</td><td>${esc(r.course)}</td><td class="nw"><span class="trbar"><i style="width:${r.pct}%"></i></span> <b>${r.pct}%</b> <span class="sub">（${r.done}/${r.total}課目）</span></td><td class="r">${r.r} 回</td></tr>`).join('')}</tbody></table>`:'<p class="note">まだ取り込んでいません。「MRK から取込」で、受講中の人の進捗率（修了した課目数 ÷ 全課目数）と R の回数（通算）を取り込みます。</p>';
+    h+=`</div>`}
   // 自由記入
   const F=freeT(),R=freeRows(wk),ed=U.fEdit;
   h+=`<div class="card sc4"><div class="tch"><h3>自由記入欄</h3><span class="noprint"><button class="btn sm" data-a="fRowAdd">＋行</button> <button class="btn sm ${ed?'on':''}" data-a="fEdit">${ed?'表の編集を終える':'表の編集'}</button></span></div>`;
@@ -988,7 +1016,7 @@ function bEditor(it){const B=board(),end=(w,e)=>`<span class="nw"><input type="m
   <div class="bform">
     <label>種類 <select data-ch="bKind">${bKind(it.kind)?'':'<option selected>（種類なし）</option>'}${B.kinds.map(k=>`<option value="${k.id}" ${k.id===it.kind?'selected':''}>${esc(k.name)}</option>`).join('')}</select></label>
     <label>件名 <input class="t" style="width:260px" data-ch="bTitle" value="${esc(it.title||'')}" placeholder="例：〇〇社 監査、△△課程 入校"></label>
-    <label>人 <input class="t" style="width:180px" list="dlStaff" data-ch="bNames" value="${esc(it.names||'')}" placeholder="例：山本・小林"></label>
+    <span class="bpp">人 ${evNames(it).map((n,i)=>`<span class="chip nm">${esc(n)}<b data-a="bNameDel" data-id="${it.id}" data-i="${i}" title="外す">×</b></span>`).join('')}${peopleSelect(it,'bNameAdd')}</span>
     <label>時刻 <input class="t" style="width:56px" data-ch="bTime" value="${esc(it.time||'')}" placeholder="0830"></label>
     <label>確度 <select data-ch="bConf">${Object.entries(BCONF).map(([k,t])=>`<option value="${k}" ${k===it.conf?'selected':''}>${t}</option>`).join('')}</select></label>
   </div><div class="bform">
@@ -996,7 +1024,7 @@ function bEditor(it){const B=board(),end=(w,e)=>`<span class="nw"><input type="m
   </div><div class="bform"><label>記入者の立場 <select data-ch="bRole">${bRole(it.role)?'':'<option selected value="">（選んでください）</option>'}${B.roles.map(r=>`<option value="${r.id}" ${r.id===it.role?'selected':''}>${esc(r.name)}</option>`).join('')}</select></label><span class="bdot" style="background:${bCol(it)}"></span></div>
   <div class="bform"><span>表示先</span>${EVV.map(([v,t])=>`<label><input type="checkbox" data-ch="bShow" data-v="${v}" ${evShown(it,v)?'checked':''}>${t}</label>`).join('')}<span class="sub">${own?'この件だけ変えています <a href="#" data-a="bShowReset">種類の初期値に戻す</a>':'種類の初期値どおり'}</span></div>
   <label class="bnote">メモ<textarea data-ch="bNote" rows="2">${esc(it.note||'')}</textarea></label>
-  <datalist id="dlStaff">${staffNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div>`}
+  </div>`}
 const evShowTxt=it=>EVV.filter(([v])=>evShown(it,v)).map(([,t])=>t).join('・')||'（どこにも出さない）';
 function bFix(it){const s=bDate(it.s,false),e=bDate(it.e,true);if(e<s)it.e={...it.s}}
 
@@ -1360,7 +1388,7 @@ function applyTerms(root){const L=term('line'),Q=term('quota');if(L===TERM_DEF.l
   let nd;while((nd=w.nextNode())){if(nd.nodeType===3){const v=conv(nd.nodeValue);if(v!==nd.nodeValue)nd.nodeValue=v}else{for(const a of['title','placeholder']){const o=nd.getAttribute&&nd.getAttribute(a);if(o){const v=conv(o);if(v!==o)nd.setAttribute(a,v)}}}}
   root.querySelectorAll('select[data-ch="dashLine"] option[value="all"],select[data-ch="mgLine"] option[value="all"]').forEach(o=>o.textContent=conv(o.textContent));
   root.querySelectorAll('input[placeholder]').forEach(i=>{const v=conv(i.placeholder);if(v!==i.placeholder)i.placeholder=v})}
-const APP_VER='0.1.13';
+const APP_VER='0.1.14';
 const zf=()=>(((S.settings||{}).disp||{}).scale||100)/100;
 const appName=()=>(S.settings&&S.settings.appName)||'生産計画管理';
 function applyDisp(){const D=(S.settings&&S.settings.disp)||{},r=document.documentElement.style;
@@ -1456,15 +1484,27 @@ function kinCalc(){const K=kinCfg(),db=U.kin.db,act=db.members.filter(m=>m.activ
   const tr=act.filter(m=>(m.tags||[]).some(t=>K.tr.includes(t))).length;
   const mem=Object.fromEntries(db.members.map(m=>[m.id,m])),grp=new Map();
   (db.absences||[]).filter(x=>K.trip.includes(x.kind)&&mem[x.memberId]).forEach(x=>{const k=[x.from,x.to,x.kind,x.note||''].join('|');
-    if(!grp.has(k))grp.set(k,{from:x.from,to:x.to,what:x.note||x.kind,names:[]});grp.get(k).names.push(mem[x.memberId].name)});
+    if(!grp.has(k))grp.set(k,{from:x.from,to:x.to,what:x.note||x.kind,names:[]});grp.get(k).names.push(mem[x.memberId].name);(grp.get(k).mems??=[]).push(mem[x.memberId])});
   const hol=(db.holidays||[]).filter(h=>h&&h.date);
   return{n:act.length,tr,or:act.length-tr,trips:[...grp.values()].sort((a,b)=>a.from.localeCompare(b.from)),hol}}
 function kinApply(){const K=kinCfg(),c=kinCalc(),wk=ds(U.weekStart),st=(S.staff??={or:{},tr:{}});
   (st.or??={})[wk]=c.or;(st.tr??={})[wk]=c.tr;
-  {const B=board(),kt=evKindFor('trip');B.items=B.items.filter(it=>it.src!=='kinmu');c.trips.forEach(t=>{const f=t.from||t.to,to=t.to||t.from;if(f)evNew(kt,f,to<f?f:to,'week',{src:'kinmu',conf:'ok',title:t.what||'',names:(t.names||[]).join('・')})})}
+  {const B=board(),kt=evKindFor('trip');B.items=B.items.filter(it=>it.src!=='kinmu');c.trips.forEach(t=>{const f=t.from||t.to,to=t.to||t.from;if(!f)return;const it=evNew(kt,f,to<f?f:to,'week',{src:'kinmu',conf:'ok',title:t.what||'',names:''});const P=peopleAll(),ids=[],ex=[];(t.mems||[]).forEach(m=>{const p=(m.mrkId&&P.find(p=>p.id===m.mrkId))||P.find(p=>pFull(p.name)===pFull(m.name));p?ids.push(p.id):ex.push(pFull(m.name))});it.people=[];it.extra=ex.join('・');itSetPeople(it,ids)})}
   let nh=0;if(K.hol)c.hol.forEach(h=>{if(!S.holidays[h.date]){S.holidays[h.date]={t:'hol',n:h.name||''};nh++}});
   K.last={at:new Date().toISOString(),wk,src:U.kin.src};save();toast(`取り込みました（在籍 ${c.n}名・出張 ${c.trips.length}件${K.hol?`・祝日 ${nh}日を追加`:''}）`)}
 
+/* ===== MRK からの練成者の進捗（S.trn[週キー]={at,src,rows:[{id,name,course,pct,done,total,r}]}） =====
+   MRK と同じ決まり：課目の修了＝「課目修了」の判定がある か 所要回数（R の回は数えない）に届いた。進捗率＝修了課目数÷全課目数。R＝判定が R（再訓練）の回数（通算） */
+function trnCalc(db){const kindOf=n=>{const o=((db.lists||{}).results||[]).find(r=>r.name===n);return o?(o.kind||'plain'):(n==='課目修了'||n==='科目修了')?'complete':(n==='R'||n==='再訓練')?'retrain':'plain'};
+  const mem=Object.fromEntries((db.members||[]).map(m=>[m.id,m])),crs=Object.fromEntries((db.courses||[]).map(c=>[c.id,c])),idx=new Map();
+  (db.records||[]).forEach(r=>{const k=r.memberId+'|'+r.courseId;if(!idx.has(k))idx.set(k,[]);idx.get(k).push(r)});
+  return (db.enrollments||[]).filter(e=>e.status==='受講中'&&mem[e.memberId]&&crs[e.courseId]).map(e=>{const c=crs[e.courseId],rs=idx.get(e.memberId+'|'+e.courseId)||[];let done=0,R=0;
+    (c.items||[]).forEach(it=>{let n=0,sg=false;rs.filter(r=>r.itemId===it.id).forEach(r=>{const k=kindOf(r.result);if(k==='retrain'){R++;return}n++;if(k==='complete')sg=true});const need=+it.reqSorties||0;if(sg||(need>0&&n>=need))done++});
+    const total=(c.items||[]).length;return{id:e.memberId,name:mem[e.memberId].name,course:c.name,pct:total?Math.round(done/total*100):0,done,total,r:R}})
+    .sort((a,b)=>a.course.localeCompare(b.course,'ja')||a.name.localeCompare(b.name,'ja'))}
+function trnSet(o,src){const db=mrkDB(o);if(!db||!Array.isArray(db.enrollments))throw new Error('MRK のデータではないようです（受講の記録がありません）');if(Array.isArray(db.members)){S.people=mrkPeople(db);S.peopleAt={at:new Date().toISOString(),src}}
+  const wk=ds(U.weekStart),rows=trnCalc(db);(S.trn??={})[wk]={at:new Date().toISOString(),src,rows};save();toast(`練成者の進捗を取り込みました（${rows.length}名、${md(wk)}の週）`)}
+function trnOf(wk){const T=S.trn||{};if(T[wk])return{...T[wk],wk};const k=Object.keys(T).filter(x=>x<wk).sort().pop();return k?{...T[k],wk:k}:null}
 function readMrkFile(){pickFile('.json,application/json',(t,nm)=>{try{mrkSet(JSON.parse(t),nm);U.view='link';render()}catch(e){alert('MRK のファイルを読めませんでした：'+e.message)}})}
 function readKinFile(){pickFile('.json,application/json',(t,nm)=>{try{kinSet(JSON.parse(t),nm);U.view='link';render()}catch(e){alert('勤務割のファイルを読めませんでした：'+e.message)}})}
 
@@ -1553,6 +1593,7 @@ function phWeek(){const M={},ws=U.weekStart,days=[...Array(7)].map((_,i)=>addD(w
       M[D+'_OR']=M.N_OR;M[D+'_TR']=M.N_TR;
       const es=EW.filter(E=>E.date<=k&&E.to>=k);M[D+'_EV1']=es[0]?evl(es[0]):'';M[D+'_EV2']=es.length>2?`${evl(es[1])}（ほか ${es.length-2}件）`:es[1]?evl(es[1]):''})}
   tripsOf(days[0],days[6]).forEach((T,i)=>{const k=`TRIP${n2(i+1)}`;M[k+'_NAME']=(T.names||[]).join('・');M[k+'_WHAT']=T.what||'';M[k+'_FROM']=T.from?xmdw(pd(T.from)):'';M[k+'_TO']=T.to?xmdw(pd(T.to)):'';M[k+'_PERIOD']=T.from===T.to?M[k+'_FROM']:`${M[k+'_FROM']} ～ ${M[k+'_TO']}`});
+  {const T=trnOf(wk);(T?T.rows:[]).forEach((r,i)=>{const k=`TRN${n2(i+1)}`;M[k+'_NAME']=r.name;M[k+'_COURSE']=r.course;M[k+'_PCT']=r.pct+'%';M[k+'_R']=String(r.r)})}
   eventsOf(days[0],days[6]).forEach((E,i)=>{const k=`EV${n2(i+1)}`;M[k+'_DATE']=xmdw(pd(E.date));M[k+'_TIME']=E.time||'';M[k+'_TYPE']=E.type||'';M[k+'_TEXT']=E.text||''});
   const F=freeT();F.cols.forEach((c,ci)=>M[`FREE_C${n2(ci+1)}_TITLE`]=c.title);freeRows(wk).forEach((r,ri)=>F.cols.forEach((c,ci)=>M[`FREE_R${n2(ri+1)}_C${n2(ci+1)}`]=String((r.v||{})[c.id]??'')));
   return M}
@@ -1580,12 +1621,12 @@ const PH_FN={week:phWeek,month:phMonth,year:phYear};
 const PH_COMMON='APP|PRINTDATE|STATUS|AP[1-3](?:_ROLE)?|L\\d+_NAME';
 const LK='(?:L\\d+|ALL)';
 const PH_RE={
-  week:new RegExp(`^(?:${PH_COMMON}|WEEK|FROM|TO|PERIOD|YEAR|D[1-7]_(?:DATE|HOL)|D[1-7]_P\\d+_R\\d{2}_C\\d{2}|P\\d+_NAME|C\\d{2}_TITLE|D[1-7]_${LK}_[SH]|W_${LK}_[SH]|BASEH_L\\d+|N_(?:ALL|OR|TR)|TRIP\\d{2}_(?:NAME|WHAT|PERIOD|FROM|TO)|EV\\d{2}_(?:DATE|TIME|TYPE|TEXT)|FREE_C\\d{2}_TITLE|FREE_R\\d{2}_C\\d{2})$`),
+  week:new RegExp(`^(?:${PH_COMMON}|WEEK|FROM|TO|PERIOD|YEAR|D[1-7]_(?:DATE|HOL)|D[1-7]_P\\d+_R\\d{2}_C\\d{2}|P\\d+_NAME|C\\d{2}_TITLE|D[1-7]_${LK}_[SH]|W_${LK}_[SH]|BASEH_L\\d+|N_(?:ALL|OR|TR)|TRIP\\d{2}_(?:NAME|WHAT|PERIOD|FROM|TO)|EV\\d{2}_(?:DATE|TIME|TYPE|TEXT)|TRN\\d{2}_(?:NAME|COURSE|PCT|R)|FREE_C\\d{2}_TITLE|FREE_R\\d{2}_C\\d{2})$`),
   month:new RegExp(`^(?:${PH_COMMON}|MONTH|FYLABEL|BIZDAYS|BASEH_L\\d+|DAY\\d{2}_(?:DATE|HOL)|DAY\\d{2}_${LK}_(?:P|A)[HS]|${LK}_(?:DP|IP|MP|ACT|DIFF|RATE)_[HS])$`),
   year:new RegExp(`^(?:${PH_COMMON}|FY|FYRANGE|BIZ_TOTAL|M\\d{2}_(?:NAME|BIZ)|M\\d{2}_${LK}_(?:IP|MP|ACT|DIFF)_[HS]|${LK}_(?:IP|MP|ACT|DIFF)_[HS]|${LK}_(?:QUOTA|RATE|PRATE))$`)};
 /* 記号の説明（見本・一覧用） */
 function phDocs(kind){const c=[['APP','アプリ名'],['PRINTDATE','出力した日（年/月/日）'],['STATUS','案 または 決'],['AP1_ROLE','承認欄1枠目の役職（2・3も同様）'],['AP1','承認欄1枠目の名前・後閲・不在（2・3も同様）'],['L1_NAME','1番目のラインの名前（L2…も同様）']];
-  if(kind==='week')return[['WEEK','11月 第5週'],['PERIOD','11/23 ～ 11/29（FROM・TO は片方ずつ）'],...c,['D1_DATE','月曜の日付（D1＝月 … D7＝日）'],['D1_HOL','その日の休日名'],['P1_NAME','1番目のピリオドの名前'],['C01_TITLE','週間表の1列目の見出し'],['D1_P1_R01_C01','週間表：月曜・P1・1行目・1列目の値'],['D1_L1_S','月曜・ライン1の s（日別まとめ。H は h、ALL は全ライン）'],['W_L1_S','週の合計（W_ALL_H など）'],['BASEH_L1','ライン1の基準h'],['N_ALL','在籍者数（N_OR・N_TR）'],['D1_TRIP','月曜に出張等で出ている人と内容'],['D1_OR','月曜の人員 OR（D1_TR は TR）'],['D1_EV1','月曜のイベント1件目（D1_EV2 は2件目。3件目以降は「ほか n件」）'],['TRIP01_NAME','出張1件目の名前（_WHAT 内容・_PERIOD 期間・_FROM・_TO）'],['EV01_TEXT','イベント1件目の内容（_DATE・_TIME・_TYPE）'],['FREE_C01_TITLE','自由記入欄の1列目の見出し'],['FREE_R01_C01','自由記入欄の1行目・1列目']];
+  if(kind==='week')return[['WEEK','11月 第5週'],['PERIOD','11/23 ～ 11/29（FROM・TO は片方ずつ）'],...c,['D1_DATE','月曜の日付（D1＝月 … D7＝日）'],['D1_HOL','その日の休日名'],['P1_NAME','1番目のピリオドの名前'],['C01_TITLE','週間表の1列目の見出し'],['D1_P1_R01_C01','週間表：月曜・P1・1行目・1列目の値'],['D1_L1_S','月曜・ライン1の s（日別まとめ。H は h、ALL は全ライン）'],['W_L1_S','週の合計（W_ALL_H など）'],['BASEH_L1','ライン1の基準h'],['N_ALL','在籍者数（N_OR・N_TR）'],['D1_TRIP','月曜に出張等で出ている人と内容'],['D1_OR','月曜の人員 OR（D1_TR は TR）'],['D1_EV1','月曜のイベント1件目（D1_EV2 は2件目。3件目以降は「ほか n件」）'],['TRIP01_NAME','出張1件目の名前（_WHAT 内容・_PERIOD 期間・_FROM・_TO）'],['EV01_TEXT','イベント1件目の内容（_DATE・_TIME・_TYPE）'],['TRN01_NAME','練成者1人目の名前（_COURSE 課程・_PCT 進捗率・_R R の回数）'],['FREE_C01_TITLE','自由記入欄の1列目の見出し'],['FREE_R01_C01','自由記入欄の1行目・1列目']];
   if(kind==='month')return[['MONTH','2026年11月'],['FYLABEL','年度'],['BIZDAYS','営業日数'],...c,['DAY01_DATE','1日の日付（DAY01〜DAY31）'],['DAY01_HOL','1日の休日名'],['DAY01_L1_PH','1日・ライン1の計画 h（PS＝計画 s、AH・AS＝実績）'],['BASEH_L1','ライン1の今月の基準h'],['L1_DP_H','ライン1の日別計画の合計 h（_S は s。ALL は全ライン）'],['L1_IP_H','当初計画'],['L1_MP_H','月計画（修正）'],['L1_ACT_H','実績の合計'],['L1_DIFF_H','差（実績−月計画）'],['L1_RATE_H','達成率（%）']];
   return[['FY','2026年度'],['FYRANGE','年度の期間'],['BIZ_TOTAL','年度の営業日数'],...c,['M01_NAME','年度の1か月目（4月始まりなら4月。M01〜M12）'],['M01_BIZ','その月の営業日'],['M01_L1_IP_H','1か月目・ライン1の当初計画 h（MP＝修正計画、ACT＝実績、DIFF＝差、_S は s）'],['L1_IP_H','ライン1の年計（当初計画。MP・ACT・DIFF も同様）'],['L1_QUOTA','ライン1のノルマ（h）'],['L1_RATE','実績のノルマ達成率（%）'],['L1_PRATE','修正計画のノルマ比（%）']]}
 
@@ -1750,7 +1791,7 @@ main.addEventListener('change',e=>{
   else if(ch==='cwidth'){const v=Math.round(toNum(t.value));if(!(v>=16&&v<=400)){alert('16〜400の数値で入力してください');return}t.dataset.ids.split(',').forEach(id=>{const c=wk2().cdefs.find(x=>x.id===id);if(c)c.w=v});save()}
   else if(ch==='pwidth'){const v=Math.round(toNum(t.value));if(!(v>=30&&v<=300)){alert('30〜300の数値で入力してください');return}wk2().pw=v;save()}
   else if(ch==='staffN'){const v=toNum(t.value),wk=ds(U.weekStart),o=((S.staff??={or:{},tr:{}})[t.dataset.k]??={});if(Number.isNaN(v)||(v!=null&&v<0)){alert('0以上の整数で入力してください');return}if(v==null)delete o[wk];else o[wk]=Math.round(v);save()}
-  else if(ch==='tripName'){const it=evById(t.dataset.id),v=t.value.trim();if(it&&v){const n=evNames(it);if(!n.includes(v))n.push(v);it.names=n.join('・');save()}}
+  else if(ch==='tripName'||ch==='bNameAdd'){const it=evById(t.dataset.id),v=t.value;if(it&&v){itSetPeople(it,[...itPeopleIds(it),v]);save()}}
   else if(ch==='tripColorX'){const it=evById(t.dataset.id);if(it){it.color=t.value;save()}}
   else if(ch==='tripWhat'){const it=evById(t.dataset.id);if(it){it.title=t.value;save()}}
   else if(ch==='tripFrom'||ch==='tripTo'){const it=evById(t.dataset.id);if(it&&t.value){const v=t.value,e={m:v.slice(0,7),p:'d',d:+v.slice(8)};if(ch==='tripFrom'){it.s=e;if(ds(bDate(it.e,true))<v)it.e={...e}}else{it.e=e;if(ds(bDate(it.s,false))>v)it.s={...e}}save()}}
@@ -1938,7 +1979,10 @@ const ACT={
     its.forEach(it=>{if(isK)it.kind=rest[0].id;else it.role=rest[0].id});if(isK)B.kinds=rest;else B.roles=rest;if(U.bRole===x.id)U.bRole=null;save()},
   tripAdd:()=>{const ws=ds(U.weekStart);evNew(evKindFor('trip'),ws,ws,'week',{conf:'ok'});save()},
   tripDel:b=>{const it=evById(b.dataset.id);if(!it)return false;if((it.names||it.title)&&!confirm('この出張を削除しますか？\n（ほかの画面に出ていても、同じイベントなので一緒に消えます）'))return false;board().items=evAll().filter(x=>x!==it);if(U.bSel===it.id)U.bSel=null;save()},
-  tripNameDel:b=>{const it=evById(b.dataset.id);if(it){const n=evNames(it);n.splice(+b.dataset.i,1);it.names=n.join('・');save()}},
+  tripNameDel:b=>{const it=evById(b.dataset.id);if(it){itDelName(it,+b.dataset.i);save()}},
+  bNameDel:b=>{const it=evById(b.dataset.id);if(it){itDelName(it,+b.dataset.i);save()}},
+  pplFile:()=>{pickFile('.json,application/json',(t,nm)=>{try{pplSet(JSON.parse(t),nm);toast(`人の一覧を読み込みました（${peopleAct().length}人）`);render()}catch(e){alert('MRK のファイルを読めませんでした：'+e.message)}});return false},
+  pplLs:()=>{let o=null;try{o=JSON.parse(localStorage.getItem(MRK_LS)||'null')}catch(e){}if(!o){alert('このPCのブラウザに MRK の保存内容が見つかりませんでした。「MRK から読む」でファイルを読んでください。');return false}try{pplSet(o,'このPCの MRK');toast(`人の一覧を読み込みました（${peopleAct().length}人）`)}catch(e){alert(e.message)}},
   evAdd:()=>{const T=today(),ws=U.weekStart,k=T>=ws&&T<=addD(ws,6)?ds(T):ds(ws);evNew(evKindFor('ev'),k,k,'week',{conf:'ok'});save()},
   evDel:b=>{const it=evById(b.dataset.id);if(!it)return false;if((it.title||it.time)&&!confirm('このイベントを削除しますか？\n（ほかの画面に出ていても、同じイベントなので一緒に消えます）'))return false;board().items=evAll().filter(x=>x!==it);if(U.bSel===it.id)U.bSel=null;save()},
   mEvAdd:el=>{const k=el.dataset.k;if(!k)return false;bPrune();const it=evNew(evKindFor('ev'),k,k,'month');U.bSel=it.id;save();render();const t=document.querySelector('.bed [data-ch="bTitle"]');if(t)t.focus();return false},
@@ -1989,6 +2033,8 @@ const ACT={
   xlsDl:b=>{const t=(S.xls||{})[b.dataset.k];if(!t)return false;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([b64d(t.b64)]));a.download=t.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);return false},
   xlsSample:b=>{xlsSample(b.dataset.k);return false},
   mrkFile:()=>{readMrkFile();return false},
+  trnFile:()=>{pickFile('.json,application/json',(t,nm)=>{try{trnSet(JSON.parse(t),nm);render()}catch(e){alert('MRK のファイルを読めませんでした：'+e.message)}});return false},
+  trnLs:()=>{let o=null;try{o=JSON.parse(localStorage.getItem(MRK_LS)||'null')}catch(e){}if(!o){alert('このPCのブラウザに MRK の保存内容が見つかりませんでした。「MRK から取込」でファイルを読んでください。');return false}try{trnSet(o,'このPCの MRK')}catch(e){alert(e.message)}},
   mrkLs:()=>{let o=null;try{o=JSON.parse(localStorage.getItem(MRK_LS)||'null')}catch(e){}if(!o){alert('このPCのブラウザに MRK の保存内容が見つかりませんでした。MRK のファイルを読んでください。');return false}try{mrkSet(o,'このPCの MRK')}catch(e){alert(e.message);return false}},
   mrkApply:()=>{if(!confirm(`${U.mrkFrom} 〜 ${U.mrkTo} の実績を、MRK の記録で置き換えます。よろしいですか？`))return false;mrkApply()},
   kinFile:()=>{readKinFile();return false},
@@ -2205,7 +2251,7 @@ async function kbSync(first){const K=KBL.K;if(!K||KBL.busy)return;KBL.busy=true;
     else if(!K.settings&&first){await K.putSettings({kinds:B.kinds,roles:B.roles})}
     /* 2 フォルダの内容にそろえる */
     B.items=[...rem.values()].map(o=>JSON.parse(JSON.stringify(o)));B.kbHash={};B.items.forEach(i=>B.kbHash[i.id]=kbHashOf(i));
-    if(K.settings){if(K.settings.kinds&&K.settings.kinds.length)B.kinds=JSON.parse(JSON.stringify(K.settings.kinds));if(K.settings.roles&&K.settings.roles.length)B.roles=JSON.parse(JSON.stringify(K.settings.roles))}
+    if(K.settings){B.people=JSON.parse(JSON.stringify(K.settings.people||[]));if(K.settings.kinds&&K.settings.kinds.length)B.kinds=JSON.parse(JSON.stringify(K.settings.kinds));if(K.settings.roles&&K.settings.roles.length)B.roles=JSON.parse(JSON.stringify(K.settings.roles))}
     KBL.setHash=kbHashOf(JSON.stringify({kinds:B.kinds,roles:B.roles}));KBL.err='';
     try{localStorage.setItem(LS_KEY,JSON.stringify(S))}catch(_){}
   }catch(e){KBL.err=e.message||String(e);console.warn(e)}finally{KBL.busy=false}
@@ -2233,6 +2279,9 @@ Object.assign(ACT,{
   kbOff:()=>{if(confirm('訓練部ボードのフォルダとつなぐのをやめますか。\n（イベントはこのPCに残ります）'))kbDisconnect();return false},
   kbName:()=>{const n=prompt('訓練部ボードで使うあなたの名前',kbName());if(n&&n.trim()){try{localStorage.setItem('kbl.name',n.trim())}catch(_){}if(KBL.K){KBL.K.name=n.trim()}}}});
 setInterval(()=>{if(KBL.pending){const a=document.activeElement;if(!(a&&main.contains(a)&&a.matches('input,textarea,select'))){KBL.pending=false;rerender()}}},1500);
+/* 訓練部ボードの「人」（MRK）があれば、名前の候補はそれを使う（表示名＝名字。同じ名字がいればフルネーム） */
+function staffList(){const P=(board().people||[]).filter(p=>p.active!==false);if(!P.length)return staffNames();const sn=n=>String(n||'').trim().split(/[\s　]+/)[0];
+  return P.map(p=>P.some(q=>q!==p&&sn(q.name)===sn(p.name))?String(p.name).replace(/[\s　]+/g,''):sn(p.name))}
 async function kbBoot(){const h=await kbMeta.get('dir');if(!h)return;KBL.dirName=h.name;let p='prompt';try{p=await h.queryPermission({mode:'readwrite'})}catch(_){}if(p==='granted')await kbConnect(h,false);kbChip()}
 
 /* ===== 起動 ===== */
