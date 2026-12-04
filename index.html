@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>生産計画管理 Ver.0.1.12</title>
+<title>生産計画管理 Ver.0.1.13</title>
 <style>
 :root{
   --bg:#f4f5f7;--panel:#fff;--ink:#1f2933;--muted:#6b7280;--line:#d5d9df;--head:#eceff3;
@@ -322,14 +322,13 @@ td.am input.c{background:#fffbea}.amx{color:#b45309;font-size:10px;vertical-alig
     <button data-v="week">週間計画</button>
     <button data-v="month">月間計画</button>
     <button data-v="year">年間計画</button>
-    <button data-v="board">訓練部ボード</button>
     <div class="sep"></div>
     <button data-v="actual">実績入力</button>
     <button data-v="dash">ダッシュボード</button>
     <div class="sep"></div>
     <button data-v="master">マスタ・データ</button>
     <button data-v="link">連携設定</button>
-    <div class="foot"><div id="saved">未保存</div><div>Ver.0.1.12</div></div>
+    <div class="foot"><div id="saved">未保存</div><div>Ver.0.1.13</div></div>
   </nav>
   <main id="main"></main>
 </div>
@@ -402,6 +401,7 @@ function quotaOf(fy,l){const q=S.quotas[fy]||{};return ids(l).reduce((s,i)=>s+(+
 function save(){
   try{localStorage.setItem(LS_KEY,JSON.stringify(S));const n=new Date();$('#saved').textContent='保存済み '+pad(n.getHours())+':'+pad(n.getMinutes())+':'+pad(n.getSeconds())}
   catch(e){$('#saved').textContent='保存できませんでした';console.error(e)}
+  kbSoon();
 }
 function load(){
   try{const raw=localStorage.getItem(LS_KEY);if(raw){S=normalize(JSON.parse(raw));return true}}catch(e){console.error(e)}
@@ -694,8 +694,8 @@ const evTypes=()=>(S.evTypes??=EV_DEF.slice());
 const staffNames=()=>(S.staffNames??=[]);
 /* 週間で見るイベント（共通のイベントから、週間に出すものを週の範囲で取り出す） */
 const evRange=it=>[ds(bDate(it.s,false)),ds(bDate(it.e,true))];
-function tripsOf(ws,we){const a=ds(ws),b=ds(we);return evAll().filter(it=>evPlace(it)==='trip'&&evShown(it,'week')).map(it=>{const[f,t]=evRange(it);return{id:it.id,it,names:evNames(it),what:it.title||'',from:f,to:t,color:it.color||(bRole(it.role)?bCol(it):''),src:it.src,fz:bFuzzy(it)}}).filter(t=>!(t.to<a)&&!(t.from>b)).sort((x,y)=>x.from.localeCompare(y.from))}
-function eventsOf(ws,we){const a=ds(ws),b=ds(we);return evAll().filter(it=>evPlace(it)==='ev'&&evShown(it,'week')).map(it=>{const[f,t]=evRange(it),multi=f!==t;
+function tripsOf(ws,we){const a=ds(ws),b=ds(we);return evExpand(evAll(),a,b).filter(it=>evPlace(it)==='trip'&&evShown(it,'week')).map(it=>{const[f,t]=evRange(it);return{id:it.id,it,names:evNames(it),what:it.title||'',from:f,to:t,color:it.color||(bRole(it.role)?bCol(it):''),src:it.src,fz:bFuzzy(it)}}).filter(t=>!(t.to<a)&&!(t.from>b)).sort((x,y)=>x.from.localeCompare(y.from))}
+function eventsOf(ws,we){const a=ds(ws),b=ds(we);return evExpand(evAll(),a,b).filter(it=>evPlace(it)==='ev'&&evShown(it,'week')).map(it=>{const[f,t]=evRange(it),multi=f!==t;
     return{id:it.id,it,date:f<a?a:f,time:it.time||'',type:bKindName(it.kind),title:it.title||'',fz:bFuzzy(it)||multi,text:(it.title||'')+(it.names?`（${it.names}）`:'')+(bFuzzy(it)||multi?` 〔${bPeriod(it)}〕`:''),to:t}}).filter(e=>!(e.to<a)&&!(e.date>b)).sort((x,y)=>(x.date+(x.time||'')).localeCompare(y.date+(y.time||'')))}
 const md=k=>{if(!k)return'';const d=pd(k);return `${d.getMonth()+1}/${d.getDate()}(${WD[d.getDay()]})`};
 function staffReport(ws,we){const wk=ds(ws),or=staffVal('or',wk),tr=staffVal('tr',wk),tot=(or?or.v:0)+(tr?tr.v:0);
@@ -785,7 +785,7 @@ function rMonth(){
   const from=ds(days[0]),to=ds(days[nd-1]),halves=[days.slice(0,15),days.slice(15)],W=16;
   if(U.bSet)h+=bSettings();
   /* 月間に出すイベント：始まりの日（月をまたぐものは1日）の欄に並べる */
-  const MEV={};evAll().filter(it=>evShown(it,'month')).forEach(it=>{const[f,t]=evRange(it);if(t<from||f>to)return;const k=f<from?from:f;(MEV[k]??=[]).push(it)});
+  const MEV={};evExpand(evAll(),from,to).filter(it=>evShown(it,'month')).forEach(it=>{const[f,t]=evRange(it);if(t<from||f>to)return;const k=f<from?from:f;(MEV[k]??=[]).push(it)});
   Object.values(MEV).forEach(a=>a.sort((x,y)=>(x.time||'').localeCompare(y.time||'')));
   const lineSets=[...S.lines.map(L=>[[L.id],L.name,true])];if(S.lines.length>1)lineSets.push([ids('all'),'全ライン合計',false]);
   const RL=[['plan','計画 s','dayPlan','s'],['act','実績 s','actual','s']],RT=[['plan','計画 s','dayPlan','s'],['plan','計画 h','dayPlan','h'],['act','実績 s','actual','s'],['act','実績 h','actual','h']];
@@ -882,7 +882,7 @@ function rYear(){
 /* place：週間でどこに出すか（ev＝イベント欄、trip＝出張者欄の横棒）。show：その種類の初期の表示先 */
 const BK_DEF=[{id:'ev',name:'イベント',place:'ev',show:{week:true,month:true,board:true}},{id:'trip',name:'出張',place:'trip',show:{week:true,month:false,board:true}},{id:'abs',name:'長期不在',place:'trip',show:{week:false,month:false,board:true}},{id:'memo',name:'メモ',place:'ev',show:{week:false,month:false,board:true}},
   {id:'k_chorei',name:'朝礼',place:'ev',show:{week:true,month:false,board:false}},{id:'k_shacho',name:'社長訪問',place:'ev',show:{week:true,month:true,board:true}},{id:'k_vip',name:'VIP訪問',place:'ev',show:{week:true,month:true,board:true}}];
-const EVV=[['week','週間'],['month','月間'],['board','ボード']];
+const EVV=[['week','週間'],['month','月間'],['board','訓練部ボード']];
 const BR_DEF=[{id:'r1',name:'部長',color:'#dc2626'},{id:'r2',name:'課長',color:'#2563eb'},{id:'r3',name:'計画担当',color:'#059669'},{id:'r4',name:'その他',color:'#6b7280'}];
 const BCONF={ok:'確定',adj:'調整中',tbd:'未定'};
 const BPREC=[['d','日付'],['j0','上旬'],['j1','中旬'],['j2','下旬'],['m','月内（日未定）']];
@@ -934,7 +934,7 @@ function rBoard(){const B=board(),m0=U.bMonth,ms=[0,1,2].map(i=>bAddM(m0,i)),st=
   if(U.bSet)h+=bSettings();
   h+=`<div class="bhead"><p class="note noprint" style="margin:0">1か月以上先の、まだ確度の低いイベントも書いておけるボードです。イベントは週間・月間と共通で、どこで直しても全部に反映されます。どの画面に出すかは、イベントごとの「表示先」で決まります。空いている日のセルをクリックすると、その日にイベントを追加できます。棒をクリックすると編集できます。</p>${bLegend()}</div>`;
   // 予定の棒（1か月＝横1段、1〜31日の列。3か月を上から下へ。種類で段を分けず、重ならないように段に詰める）
-  const BI=B.items.filter(it=>evShown(it,'board'));
+  const BI=evExpand(B.items,a,z).filter(it=>evShown(it,'board'));
   const inR=it=>{const s=ds(bDate(it.s,false)),e=ds(bDate(it.e,true));return !(e<a||s>z)};
   const W=31;
   h+=`<div class="tw bdw${U.bNote?' bnmode':''}"><table class="g bdt"><colgroup><col style="width:56px">${'<col>'.repeat(W)}</colgroup><tbody>`;
@@ -1360,7 +1360,7 @@ function applyTerms(root){const L=term('line'),Q=term('quota');if(L===TERM_DEF.l
   let nd;while((nd=w.nextNode())){if(nd.nodeType===3){const v=conv(nd.nodeValue);if(v!==nd.nodeValue)nd.nodeValue=v}else{for(const a of['title','placeholder']){const o=nd.getAttribute&&nd.getAttribute(a);if(o){const v=conv(o);if(v!==o)nd.setAttribute(a,v)}}}}
   root.querySelectorAll('select[data-ch="dashLine"] option[value="all"],select[data-ch="mgLine"] option[value="all"]').forEach(o=>o.textContent=conv(o.textContent));
   root.querySelectorAll('input[placeholder]').forEach(i=>{const v=conv(i.placeholder);if(v!==i.placeholder)i.placeholder=v})}
-const APP_VER='0.1.12';
+const APP_VER='0.1.13';
 const zf=()=>(((S.settings||{}).disp||{}).scale||100)/100;
 const appName=()=>(S.settings&&S.settings.appName)||'生産計画管理';
 function applyDisp(){const D=(S.settings&&S.settings.disp)||{},r=document.documentElement.style;
@@ -1685,7 +1685,7 @@ function copyText(t){const done=()=>toast('コピーしました：'+t);try{if(n
 document.addEventListener('click',e=>{const p=e.target.closest&&e.target.closest('[data-ph]');if(!p)return;e.preventDefault();e.stopPropagation();copyText(p.dataset.ph)},true);
 
 function rLink(){const L=link(),y=wk2();
-  let h=`<div class="bar"><h2>連携設定</h2></div>`;
+  let h=`<div class="bar"><h2>連携設定</h2></div>`+kbCard();
   const used={};y.cdefs.forEach(c=>{const t=(L.sb.map[c.id]||'').trim();if(t)(used[t]??=[]).push(c.title)});
   const dup=Object.entries(used).filter(([t,a])=>a.length>1);
   h+=`<div class="card"><h3>ScheduleBoard への書き出し（翌日計画）</h3>
@@ -1706,6 +1706,7 @@ function rLink(){const L=link(),y=wk2();
   return h}
 
 function render(){
+  if(U.view==='board')U.view='week';
   {const nm=appName();const h1=document.querySelector('nav h1'),hv=`${esc(nm)}<small class="ver">Ver.${APP_VER}</small>`;if(h1&&h1.innerHTML!==hv)h1.innerHTML=hv;const tt=nm+' Ver.'+APP_VER;if(document.title!==tt)document.title=tt}
   applyDisp();
   document.querySelectorAll('nav button[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===U.view));
@@ -2005,10 +2006,240 @@ document.addEventListener('click',e=>{
   if(U.view==='week'&&U.wEdit&&!e.target.matches('input,select,textarea'))wkClick(e);
 });
 
+/* ===== 訓練部ボード 共有エンジン（訓練部ボード・訓練部さん で同じものを使う） =====
+   置き場所（このPCだけ＝IndexedDB、共同編集＝共有フォルダ。どちらも同じ並び）
+     イベント/<id>.json      … 1件1ファイル（本体）
+     付箋/<id>.json
+     月のメモ/<YYYY-MM>.json
+     設定.json               … 種類・記入者の立場
+     まとめ役.json           … まとめ役のパスワード（ハッシュ）
+     変更記録/<端末>.jsonl   … 端末（画面）ごとの変更の記録。ほかの端末はふえた分だけ読む
+     まとめ.json             … ある時点の全件（起動を速くするため）
+     消したイベント/<id>.json … 30日間もどせる
+     画像/<id>.jpg
+     在席/<端末>.json        … 名前・編集中のイベント（10秒ごと）
+     合図.txt                … 書いたら変える。ほかの端末はこれが変わったときだけ変更記録を読む
+   同じイベントがぶつかったときは、更新日時（updatedAt）の新しい方を正とする */
+const KBE=(()=>{
+const DIR={ev:'イベント',note:'付箋',memo:'月のメモ',log:'変更記録',trash:'消したイベント',img:'画像',pres:'在席'};
+const F={settings:'設定.json',admin:'まとめ役.json',snap:'まとめ.json',signal:'合図.txt',readme:'はじめにお読みください.txt'};
+const FORMAT=1;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const rid=p=>(p||'')+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+function timeout(p,ms=15000){let t;return Promise.race([p,new Promise((_,rej)=>{t=setTimeout(()=>rej(new DOMException('共有フォルダの応答がありません','TimeoutError')),ms)})]).finally(()=>clearTimeout(t))}
+/* ---- 置き場所 ---- */
+function idbStore(dbName){let db=null;
+  const open=async()=>db||(db=await new Promise((res,rej)=>{const r=indexedDB.open(dbName,1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('f'))r.result.createObjectStore('f')};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
+  const tx=async(mode,fn)=>{const d=await open();return new Promise((res,rej)=>{const t=d.transaction('f',mode),st=t.objectStore('f');let out;Promise.resolve(fn(st)).then(v=>out=v);t.oncomplete=()=>res(out);t.onerror=()=>rej(t.error)})};
+  const get=p=>tx('readonly',st=>new Promise(r=>{const q=st.get(p);q.onsuccess=()=>r(q.result===undefined?null:q.result);q.onerror=()=>r(null)}));
+  return{kind:'local',name:'このPC',
+    async read(p){const v=await get(p);if(v==null)return null;return typeof v==='string'?v:await v.text()},
+    async readBlob(p){const v=await get(p);if(v==null)return null;return typeof v==='string'?new Blob([v]):v},
+    async size(p){const v=await get(p);if(v==null)return -1;return typeof v==='string'?new Blob([v]).size:v.size},
+    async readFrom(p,off){const v=await get(p);if(v==null)return null;const b=typeof v==='string'?new Blob([v]):v;return{text:await b.slice(off).text(),size:b.size}},
+    write:(p,v)=>tx('readwrite',st=>{st.put(v,p)}),
+    async append(p,s){const v=await get(p);await tx('readwrite',st=>{st.put((v==null?'':typeof v==='string'?v:'')+s,p)})},
+    remove:p=>tx('readwrite',st=>{st.delete(p)}),
+    list:dir=>tx('readonly',st=>new Promise(r=>{const pre=dir.replace(/\/?$/,'/'),out=new Set();const q=st.openKeyCursor();q.onsuccess=()=>{const c=q.result;if(!c){r([...out]);return}const k=String(c.key);if(k.startsWith(pre))out.add(k.slice(pre.length).split('/')[0]);c.continue()};q.onerror=()=>r([...out])}))}}
+function dirStore(root){
+  const split=p=>{const a=String(p).split('/').filter(Boolean);return{dirs:a.slice(0,-1),name:a[a.length-1]}};
+  const dir=async(parts,create)=>{let d=root;for(const x of parts)d=await d.getDirectoryHandle(x,{create});return d};
+  const nf=e=>e&&(e.name==='NotFoundError'||e.name==='TypeMismatchError');
+  const locked=e=>e&&['NoModificationAllowedError','InvalidStateError','InvalidModificationError'].includes(e.name);
+  const file=async p=>{const{dirs,name}=split(p);try{const d=await dir(dirs,false);return await(await d.getFileHandle(name)).getFile()}catch(e){if(nf(e))return null;throw e}};
+  const write=async(p,v)=>{const{dirs,name}=split(p);const d=await dir(dirs,true);const fh=await d.getFileHandle(name,{create:true});const w=await fh.createWritable();await w.write(v);await w.close()};
+  return{kind:'folder',name:root.name,root,
+    read:p=>timeout((async()=>{const f=await file(p);return f?await f.text():null})()),
+    readBlob:p=>timeout(file(p)),
+    size:p=>timeout((async()=>{const f=await file(p);return f?f.size:-1})()),
+    readFrom:p=>null, // 下で上書き
+    write:(p,v)=>timeout((async()=>{try{await write(p,v)}catch(e){if(!locked(e))throw e;await sleep(300);await write(p,v)}})()),
+    append:(p,s)=>timeout((async()=>{const{dirs,name}=split(p);const d=await dir(dirs,true);const fh=await d.getFileHandle(name,{create:true});const f=await fh.getFile();const w=await fh.createWritable({keepExistingData:true});await w.seek(f.size);await w.write(s);await w.close()})()),
+    remove:p=>timeout((async()=>{const{dirs,name}=split(p);try{const d=await dir(dirs,false);await d.removeEntry(name)}catch(e){if(!nf(e))throw e}})()),
+    list:p=>timeout((async()=>{try{const d=await dir(String(p).split('/').filter(Boolean),false);const out=[];for await(const[n]of d.entries())out.push(n);return out}catch(e){if(nf(e))return[];throw e}})()),
+    _file:file}}
+function folderStore(root){const s=dirStore(root);s.readFrom=(p,off)=>timeout((async()=>{const f=await s._file(p);if(!f)return null;if(f.size<=off)return{text:'',size:f.size};return{text:await f.slice(off).text(),size:f.size}})());return s}
+/* ---- 端末・名前 ---- */
+function clientId(app){let id='';try{id=sessionStorage.getItem('kbe.client')||''}catch(_){}if(!id){id=app+'-'+rid();try{sessionStorage.setItem('kbe.client',id)}catch(_){}}return id}
+async function sha(s){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+/* ---- 本体 ---- */
+function create(opt){
+  const E={app:opt.app||'board',client:clientId(opt.app||'board'),store:null,mode:'local',
+    events:new Map(),notes:new Map(),memos:new Map(),tomb:new Map(),settings:null,
+    offsets:new Map(),signal:null,presence:new Map(),error:'',status:'',lastOk:0,
+    name:opt.name||'',editing:'',admin:false,readonly:false,onChange:opt.onChange||(()=>{}),onPresence:opt.onPresence||(()=>{}),
+    interval:3000,timer:null,beatTimer:null,busy:false,loaded:false,logName:'',logSize:0,snapTs:0};
+  const lww=(m,o,kind)=>{const cur=m.get(o.id),t=E.tomb.get(kind+':'+o.id);if(t&&t>=(o.updatedAt||0))return false;if(cur&&(cur.updatedAt||0)>(o.updatedAt||0))return false;if(cur&&cur.updatedAt===o.updatedAt&&JSON.stringify(cur)===JSON.stringify(o))return false;m.set(o.id,o);return true};
+  const kill=(m,id,at,kind)=>{const cur=m.get(id);const t=E.tomb.get(kind+':'+id)||0;if(at>t)E.tomb.set(kind+':'+id,at);if(cur&&(cur.updatedAt||0)<=at){m.delete(id);return true}return false};
+  function applyEntry(x){if(!x||!x.k)return false;
+    if(x.k==='ev')return lww(E.events,x.o,'ev');if(x.k==='note')return lww(E.notes,x.o,'note');if(x.k==='memo')return lww(E.memos,x.o,'memo');
+    if(x.k==='set'){if(!E.settings||(E.settings.updatedAt||0)<(x.o.updatedAt||0)){E.settings=x.o;return true}return false}
+    if(x.k==='del-ev')return kill(E.events,x.id,x.at,'ev');if(x.k==='del-note')return kill(E.notes,x.id,x.at,'note');return false}
+  async function readJson(p){const t=await E.store.read(p);if(t==null)return null;try{return JSON.parse(t)}catch(_){return null}}
+  async function readLogs(){const names=(await E.store.list(DIR.log)).filter(n=>n.endsWith('.jsonl'));let ch=false;
+    for(const n of names){const p=DIR.log+'/'+n,off=E.offsets.get(p)||0;const r=await E.store.readFrom(p,off);if(!r)continue;
+      if(r.size<off){E.offsets.set(p,0);continue}if(!r.text)continue;
+      const last=r.text.lastIndexOf('\n');if(last<0)continue;const body=r.text.slice(0,last);
+      E.offsets.set(p,off+new Blob([r.text.slice(0,last+1)]).size);
+      for(const line of body.split('\n')){if(!line.trim())continue;try{if(applyEntry(JSON.parse(line)))ch=true}catch(_){}}}
+    return ch}
+  async function loadAll(full){E.events.clear();E.notes.clear();E.memos.clear();E.tomb.clear();E.offsets.clear();E.settings=null;
+    const snap=full?null:await readJson(F.snap);
+    if(snap&&snap.format===FORMAT){(snap.events||[]).forEach(o=>E.events.set(o.id,o));(snap.notes||[]).forEach(o=>E.notes.set(o.id,o));(snap.memos||[]).forEach(o=>E.memos.set(o.id,o));Object.entries(snap.tomb||{}).forEach(([k,v])=>E.tomb.set(k,v));E.settings=snap.settings||null;E.snapTs=snap.ts||0}
+    else{for(const[d,m]of[[DIR.ev,E.events],[DIR.note,E.notes],[DIR.memo,E.memos]]){const names=(await E.store.list(d)).filter(n=>n.endsWith('.json'));
+        for(let i=0;i<names.length;i+=40){const part=await Promise.all(names.slice(i,i+40).map(n=>readJson(d+'/'+n)));part.forEach(o=>{if(o&&o.id)m.set(o.id,o)})}}
+      const st=await readJson(F.settings);if(st)E.settings=st}
+    await readLogs();
+    const st=await readJson(F.settings);if(st&&(!E.settings||(E.settings.updatedAt||0)<(st.updatedAt||0)))E.settings=st;
+    try{E.signal=await E.store.read(F.signal)}catch(_){}
+    E.loaded=true;E.lastOk=Date.now();E.error=''}
+  async function bump(){if(E.mode!=='folder')return;try{await E.store.write(F.signal,rid('s'))}catch(e){console.warn(e)}}
+  async function log(entry){if(!E.logName){E.logName=`${DIR.log}/${E.client}-${Date.now().toString(36)}.jsonl`}
+    const line=JSON.stringify(entry)+'\n';await E.store.append(E.logName,line);
+    // 自分の書いた分は読み直さない
+    const sz=await E.store.size(E.logName);E.offsets.set(E.logName,sz);E.logSize=sz;
+    if(E.logSize>512*1024)await snapshot()}
+  async function snapshot(){try{await readLogs()}catch(_){}const tomb={};const lim=Date.now()-60*864e5;E.tomb.forEach((v,k)=>{if(v>lim)tomb[k]=v});
+    const s={format:FORMAT,ts:Date.now(),by:E.name,events:[...E.events.values()],notes:[...E.notes.values()],memos:[...E.memos.values()],settings:E.settings,tomb};
+    await E.store.write(F.snap,JSON.stringify(s));E.snapTs=s.ts;
+    // 自分の古い変更記録は2日たったら消す（ほかの端末が読み終わるのを待つ）
+    E.logName='';E.logSize=0;
+    // 古い変更記録（最後に書かれてから2日以上たち、このまとめに入っているもの）を消す
+    if(E.mode==='folder')for(const n of(await E.store.list(DIR.log)).filter(n=>n.endsWith('.jsonl'))){try{const f=await E.store._file(DIR.log+'/'+n);if(f&&f.lastModified<s.ts-2*864e5)await E.store.remove(DIR.log+'/'+n)}catch(_){}}}
+  /* ---- 外から使う ---- */
+  E.rid=rid;E.DIR=DIR;E.F=F;
+  E.useLocal=async function(){E.stop();E.store=idbStore(opt.idb||'kunrenbuBoard');E.mode='local';await loadAll();E.onChange('load')};
+  E.useFolder=async function(handle){E.stop();E.store=folderStore(handle);E.mode='folder';
+    if(!await E.store.read(F.readme).catch(()=>null))await E.store.write(F.readme,'訓練部ボードの共同編集フォルダです。\r\n中のファイルは手で直さないでください。\r\nイベントは「イベント」フォルダに1件1ファイルで入っています。\r\n').catch(()=>{});
+    await loadAll();E.start();E.onChange('load')};
+  E.reloadAll=async()=>{await loadAll(true);await snapshot().catch(()=>{});E.onChange('load')};
+  E.start=function(){E.stop();if(E.mode!=='folder')return;
+    E.timer=setInterval(async()=>{if(E.busy)return;E.busy=true;try{const sg=await E.store.read(F.signal);E.lastOk=Date.now();E.error='';
+        if(sg!==E.signal){E.signal=sg;if(await readLogs())E.onChange('remote')}}catch(e){E.error=e.message||String(e)}finally{E.busy=false}},E.interval);
+    const beat=async()=>{try{await E.store.write(`${DIR.pres}/${E.client}.json`,JSON.stringify({name:E.name,app:E.app,editing:E.editing,at:Date.now()}));
+        const names=(await E.store.list(DIR.pres)).filter(n=>n.endsWith('.json'));const P=new Map();
+        for(const n of names){const o=await readJson(DIR.pres+'/'+n);if(!o)continue;const id=n.replace(/\.json$/,'');if(Date.now()-o.at>40000){if(Date.now()-o.at>864e5)E.store.remove(DIR.pres+'/'+n).catch(()=>{});continue}if(id!==E.client)P.set(id,o)}
+        E.presence=P;E.onPresence(P)}catch(e){E.error=e.message||String(e)}};
+    beat();E.beatTimer=setInterval(beat,10000)};
+  E.stop=function(){clearInterval(E.timer);clearInterval(E.beatTimer);E.timer=E.beatTimer=null;
+    if(E.store&&E.mode==='folder')E.store.remove(`${DIR.pres}/${E.client}.json`).catch(()=>{})};
+  E.setEditing=function(id){E.editing=id||'';if(E.mode==='folder'&&E.store)E.store.write(`${DIR.pres}/${E.client}.json`,JSON.stringify({name:E.name,app:E.app,editing:E.editing,at:Date.now()})).catch(()=>{})};
+  E.editingBy=id=>[...E.presence.values()].filter(p=>p.editing===id).map(p=>p.name||'（名前なし）');
+  /* イベントを書く。base＝開いたときの updatedAt。ほかの人が後から直していたら conflict を返す（force で上書き） */
+  E.putEvent=async function(o,{base,force}={}){
+    if(base!=null&&!force&&E.mode==='folder'){const cur=await readJson(`${DIR.ev}/${o.id}.json`);if(cur&&(cur.updatedAt||0)>base)return{conflict:cur}}
+    o.updatedAt=Math.max(Date.now(),(E.events.get(o.id)?.updatedAt||0)+1);o.upBy=E.name;o.byApp=E.app;if(!o.createdAt){o.createdAt=o.updatedAt;o.by=o.by||E.name}
+    await E.store.write(`${DIR.ev}/${o.id}.json`,JSON.stringify(o));E.events.set(o.id,o);await log({k:'ev',o});await bump();return{ok:true}};
+  /* まとめて書く（取り込み用）。ぶつかりの確認はしない */
+  E.putEvents=async function(list,onProg){const lines=[];let n=0;
+    for(let i=0;i<list.length;i+=25){const part=list.slice(i,i+25);
+      await Promise.all(part.map(async o=>{o.updatedAt=Math.max(Date.now(),(E.events.get(o.id)?.updatedAt||0)+1);o.upBy=o.upBy||E.name;o.byApp=o.byApp||E.app;if(!o.createdAt){o.createdAt=o.updatedAt;o.by=o.by||E.name}
+        await E.store.write(`${DIR.ev}/${o.id}.json`,JSON.stringify(o));E.events.set(o.id,o);lines.push(JSON.stringify({k:'ev',o}))}));
+      n+=part.length;onProg&&onProg(n,list.length)}
+    if(lines.length){if(!E.logName)E.logName=`${DIR.log}/${E.client}-${Date.now().toString(36)}.jsonl`;await E.store.append(E.logName,lines.join('\n')+'\n');const sz=await E.store.size(E.logName);E.offsets.set(E.logName,sz);E.logSize=sz;await snapshot();await bump()}};
+  E.delEvent=async function(id){const o=E.events.get(id);if(!o)return;const at=Math.max(Date.now(),(o.updatedAt||0)+1);
+    await E.store.write(`${DIR.trash}/${id}.json`,JSON.stringify({o,deletedAt:at,by:E.name}));await E.store.remove(`${DIR.ev}/${id}.json`);
+    E.events.delete(id);E.tomb.set('ev:'+id,at);await log({k:'del-ev',id,at});await bump()};
+  E.trash=async function(){const out=[];for(const n of(await E.store.list(DIR.trash)).filter(n=>n.endsWith('.json'))){const j=await readJson(DIR.trash+'/'+n);if(!j||!j.o)continue;if(Date.now()-j.deletedAt>30*864e5){E.store.remove(DIR.trash+'/'+n).catch(()=>{});continue}out.push(j)}return out.sort((a,b)=>b.deletedAt-a.deletedAt)};
+  E.restore=async function(id){const j=await readJson(`${DIR.trash}/${id}.json`);if(!j)return;E.tomb.delete('ev:'+id);const o=j.o;o.updatedAt=Date.now();await E.store.write(`${DIR.ev}/${id}.json`,JSON.stringify(o));E.events.set(id,o);await log({k:'ev',o});await E.store.remove(`${DIR.trash}/${id}.json`);await bump()};
+  E.putNote=async function(o){o.updatedAt=Math.max(Date.now(),(E.notes.get(o.id)?.updatedAt||0)+1);o.by=o.by||E.name;await E.store.write(`${DIR.note}/${o.id}.json`,JSON.stringify(o));E.notes.set(o.id,o);await log({k:'note',o});await bump()};
+  E.delNote=async function(id){const at=Date.now();await E.store.remove(`${DIR.note}/${id}.json`);E.notes.delete(id);E.tomb.set('note:'+id,at);await log({k:'del-note',id,at});await bump()};
+  E.putMemo=async function(o){o.updatedAt=Date.now();o.by=E.name;await E.store.write(`${DIR.memo}/${o.id}.json`,JSON.stringify(o));E.memos.set(o.id,o);await log({k:'memo',o});await bump()};
+  E.putSettings=async function(s){s.updatedAt=Math.max(Date.now(),(E.settings?.updatedAt||0)+1);s.by=E.name;await E.store.write(F.settings,JSON.stringify(s));E.settings=s;await log({k:'set',o:s});await bump()};
+  /* 画像 */
+  E.putImage=async function(blob){const ext=(blob.type.split('/')[1]||'jpg').replace(/[^a-z0-9]/gi,'').slice(0,4)||'jpg';const id=rid('i')+'.'+ext;await E.store.write(`${DIR.img}/${id}`,blob);return id};
+  E.image=id=>E.store.readBlob(`${DIR.img}/${id}`);
+  E.delImage=id=>E.store.remove(`${DIR.img}/${id}`).catch(()=>{});
+  /* まとめ役 */
+  E.adminInfo=()=>readJson(F.admin);
+  E.setAdmin=async function(pw){const salt=rid('s');await E.store.write(F.admin,JSON.stringify({salt,hash:await sha(salt+pw),by:E.name,at:Date.now()}));E.admin=true};
+  E.login=async function(pw){const a=await readJson(F.admin);if(!a)return false;E.admin=(await sha(a.salt+pw))===a.hash;return E.admin};
+  E.snapshot=snapshot;
+  return E}
+return{create,idbStore,folderStore,sha,rid};
+})();
+
+/* ===== 訓練部ボードとのつなぎ（共同編集フォルダのイベントを読み書きする） =====
+   つないでいる間：フォルダのイベント＝このアプリのイベント（S.board.items）。ここで直すとフォルダへ書く。
+   つないでいないPC：最後に読んだ内容（このPCの保存）を表示する。ここで直した分は、次につないだときに送る
+   （その間にボード側でも直されていたら、ボード側を正とする）。
+   S.board.kbHash＝最後に合わせたときの各イベントの指紋。これと比べて、どちらで直したかを判断する */
+const KBL={K:null,on:false,busy:false,pending:false,err:'',dirName:''};
+const kbMeta=(()=>{let db;const open=()=>db||(db=new Promise((res,rej)=>{const r=indexedDB.open('kunrenbusanMeta',1);r.onupgradeneeded=()=>r.result.createObjectStore('m');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
+  const run=async(mode,fn)=>{const d=await open();return new Promise((res,rej)=>{const t=d.transaction('m',mode);const q=fn(t.objectStore('m'));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)})};
+  return{get:k=>run('readonly',s=>s.get(k)).catch(()=>null),set:(k,v)=>run('readwrite',s=>s.put(v,k)).catch(()=>{}),del:k=>run('readwrite',s=>s.delete(k)).catch(()=>{})}})();
+const kbName=()=>{try{return localStorage.getItem('kbl.name')||''}catch(_){return ''}};
+function kbHashOf(o){const s=JSON.stringify(o,(k,v)=>k==='updatedAt'||k==='upBy'||k==='byApp'||k==='createdAt'||k==='by'?undefined:v);let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return(h>>>0).toString(36)+s.length.toString(36)}
+const kbDraft=it=>!(it.title||it.names||it.note||it.time);
+/* 繰り返し（訓練部ボードと同じ決まり） */
+function kbRr(rr,start,from,to){const sS=d=>ds(d),dN=(a,b)=>Math.round((pd(b)-pd(a))/864e5);const out=[],iv=Math.max(1,+rr.interval||1),until=rr.until||'9999-12-31',cnt=+rr.count||0;let n=0,g=0;
+  const push=s=>{if(s<start)return true;if(s>until||(cnt&&n>=cnt))return false;n++;if(s>=from&&s<=to)out.push(s);return s<=to};const sd=pd(start);
+  if(rr.freq==='daily'){let k=0;if(!cnt&&from>start){k=Math.floor(dN(start,from)/iv);n=k}for(;g<5000;k++,g++){if(!push(sS(addD(sd,k*iv))))break}}
+  else if(rr.freq==='weekly'){const days=(rr.byday&&rr.byday.length?rr.byday:[sd.getDay()]).slice().sort((a,b)=>((a+6)%7)-((b+6)%7));const w0=monday(sd);let k=0;if(!cnt&&from>start)k=Math.max(0,Math.floor(dN(sS(w0),from)/7/iv)-1);
+    outer:for(;g<3000;k++,g++){const w=addD(w0,k*7*iv);for(const d of days){if(!push(sS(addD(w,(d+6)%7))))break outer}}}
+  else if(rr.freq==='monthly'){const dom=sd.getDate();for(let k=0;g<2400;k++,g++){const y=sd.getFullYear(),m=sd.getMonth()+k*iv,last=new Date(y,m+1,0).getDate();if(dom>last){if(sS(new Date(y,m,1))>to)break;continue}if(!push(sS(new Date(y,m,dom))))break}}
+  else if(rr.freq==='yearly'){for(let k=0;g<300;k++,g++){const d=new Date(sd.getFullYear()+k*iv,sd.getMonth(),sd.getDate());if(d.getMonth()!==sd.getMonth())continue;if(!push(sS(d)))break}}
+  return out}
+/* 期間 from〜to（YYYY-MM-DD）に出る回。繰り返しは回ごとの写し（id は元のまま。直すと全部の回が変わる） */
+function evExpand(list,from,to){const out=[],ov=new Set();list.forEach(x=>{if(x.rid&&x.rdate)ov.add(x.rid+'|'+x.rdate)});
+  for(const it of list){if(!it.rr||!it.rr.freq||bFuzzy(it)){out.push(it);continue}
+    const[f,t]=evRange(it),len=Math.max(0,Math.round((pd(t)-pd(f))/864e5)),ex=new Set(it.exdates||[]);
+    for(const d of kbRr(it.rr,f,ds(addD(pd(from),-len)),to)){if(ov.has(it.id+'|'+d)||ex.has(d))continue;const e=ds(addD(pd(d),len));out.push({...it,s:{m:d.slice(0,7),p:'d',d:+d.slice(8)},e:{m:e.slice(0,7),p:'d',d:+e.slice(8)},_occ:d})}}
+  return out}
+
+/* フォルダ → このアプリ */
+async function kbSync(first){const K=KBL.K;if(!K||KBL.busy)return;KBL.busy=true;let conflicts=0,sent=0;
+  try{const B=board();const H=B.kbHash||(B.kbHash={});const loc=new Map(B.items.map(i=>[i.id,i]));const rem=K.events;
+    /* 1 ここで直した分を送る（はじめてつなぐときは、このPCだけにあるイベントを送るか聞く） */
+    let skipNew=false;if(first){const nw=B.items.filter(it=>!kbDraft(it)&&!H[it.id]&&!rem.has(it.id)).length;if(nw&&!confirm(`このPCにだけあるイベント ${nw} 件を、訓練部ボードへ送りますか。\n「キャンセル」なら送らずに、ボードの内容にそろえます（このPCのその分は消えます）。`))skipNew=true}
+    for(const it of B.items){if(kbDraft(it))continue;if(skipNew&&!H[it.id]&&!rem.has(it.id))continue;const h=kbHashOf(it),base=H[it.id],r=rem.get(it.id);
+      if(base===h&&r)continue;/* 変わっていない */
+      if(r&&base&&kbHashOf(r)!==base){conflicts++;continue}/* 両方で直した→ボード側を正 */
+      if(!r&&base){continue}/* ボード側で消された */
+      if(r&&!base&&kbHashOf(r)===h){H[it.id]=h;continue}
+      if(r&&r.by&&r.by!==K.name&&!K.admin&&K.name){conflicts++;continue}/* 書いた人でない */
+      const o=JSON.parse(JSON.stringify(it));delete o._occ;await K.putEvent(o);sent++}
+    for(const id of Object.keys(H)){if(!loc.has(id)&&rem.has(id)&&kbHashOf(rem.get(id))===H[id]){const r=rem.get(id);if(!r.by||r.by===K.name||K.admin||!K.name){await K.delEvent(id);sent++}}}
+    const S2=JSON.stringify({kinds:B.kinds,roles:B.roles});
+    if(KBL.setHash&&kbHashOf(S2)!==KBL.setHash&&K.settings){await K.putSettings({...K.settings,kinds:B.kinds,roles:B.roles})}
+    else if(!K.settings&&first){await K.putSettings({kinds:B.kinds,roles:B.roles})}
+    /* 2 フォルダの内容にそろえる */
+    B.items=[...rem.values()].map(o=>JSON.parse(JSON.stringify(o)));B.kbHash={};B.items.forEach(i=>B.kbHash[i.id]=kbHashOf(i));
+    if(K.settings){if(K.settings.kinds&&K.settings.kinds.length)B.kinds=JSON.parse(JSON.stringify(K.settings.kinds));if(K.settings.roles&&K.settings.roles.length)B.roles=JSON.parse(JSON.stringify(K.settings.roles))}
+    KBL.setHash=kbHashOf(JSON.stringify({kinds:B.kinds,roles:B.roles}));KBL.err='';
+    try{localStorage.setItem(LS_KEY,JSON.stringify(S))}catch(_){}
+  }catch(e){KBL.err=e.message||String(e);console.warn(e)}finally{KBL.busy=false}
+  if(conflicts)kbToast(`訓練部ボードの側で直されたイベント（または直す権限のないイベント）${conflicts}件は、ボード側の内容にしました。`);
+  const a=document.activeElement;if(!(a&&main.contains(a)&&a.matches('input,textarea,select')))rerender();else KBL.pending=true;kbChip()}
+let kbT;function kbSoon(){if(!KBL.on)return;clearTimeout(kbT);kbT=setTimeout(()=>kbSync(),700)}
+function kbToast(t){let e=document.getElementById('kbToast');if(!e){e=document.createElement('div');e.id='kbToast';e.style.cssText='position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#323232;color:#fff;padding:8px 14px;border-radius:6px;z-index:999;max-width:80vw;font-size:13px';document.body.appendChild(e)}e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',5000)}
+function kbChip(){let c=document.getElementById('kbChip');const f=document.querySelector('nav .foot');if(!f)return;if(!c){c=document.createElement('div');c.id='kbChip';c.style.cssText='font-size:11px;margin-top:4px;cursor:pointer';c.onclick=()=>{U.view='link';render()};f.prepend(c)}
+  c.textContent=KBL.on?(KBL.err?'⚠ 訓練部ボード：応答なし':`● 訓練部ボードとつないでいます${KBL.K.presence.size?'（ほか'+KBL.K.presence.size+'人）':''}`):KBL.dirName?'○ 訓練部ボード：つないでいません（最後に読んだ内容）':'';c.style.color=KBL.on&&!KBL.err?'#86efac':'#fcd34d';c.title=KBL.err||''}
+async function kbConnect(h,ask){if(typeof KBE==='undefined')return false;try{let p=await h.queryPermission({mode:'readwrite'});if(p!=='granted'&&ask)p=await h.requestPermission({mode:'readwrite'});if(p!=='granted'){KBL.dirName=h.name;kbChip();return false}
+    if(!kbName()){const n=prompt('訓練部ボードで使うあなたの名前を入れてください（イベントの「書いた人」になります）','');if(n&&n.trim())try{localStorage.setItem('kbl.name',n.trim())}catch(_){}}
+    if(KBL.K)KBL.K.stop();KBL.K=KBE.create({app:'kunrenbusan',idb:'kunrenbusanBoardLink',name:kbName(),onChange:why=>{if(why==='remote')kbSync()},onPresence:()=>kbChip()});
+    await KBL.K.useFolder(h);KBL.on=true;KBL.dirName=h.name;KBL.uiHandle=h;await kbMeta.set('dir',h);await kbSync(true);return true}
+  catch(e){KBL.err=e.message||String(e);kbChip();kbToast('訓練部ボードのフォルダを開けませんでした：'+KBL.err);return false}}
+async function kbDisconnect(){if(KBL.K)KBL.K.stop();KBL.K=null;KBL.on=false;KBL.dirName='';await kbMeta.del('dir');kbChip();render()}
+function kbCard(){const n=kbName();const B=board();
+  return `<div class="card"><h3>訓練部ボード（共同編集フォルダ）</h3><p class="note">訓練部ボードの共同編集フォルダを選ぶと、イベント（出張・行事など）を訓練部ボードと共通にします。ここで直したイベントはボードにも出て、ボードで直したものはここにも出ます。つないでいないPCでは、最後に読んだ内容を表示します。繰り返しのイベントは、週間・月間に回ごとに出ます（ここで直すと、全部の回が変わります。1回だけ直すときは訓練部ボードで直してください）。</p>
+  <div class="bar" style="gap:10px;flex-wrap:wrap"><b>${KBL.on?'つないでいます：「'+esc(KBL.dirName)+'」':KBL.dirName?'つないでいません（「'+esc(KBL.dirName)+'」）':'つないでいません'}</b>
+  <button class="btn pri" data-a="kbPick">フォルダを選ぶ</button>${KBL.dirName&&!KBL.on?'<button class="btn" data-a="kbRe">つなぐ</button>':''}${KBL.dirName||KBL.on?'<button class="btn" data-a="kbOff">つなぐのをやめる</button>':''}
+  <span class="sub">名前：${esc(n||'（まだ）')}</span><button class="btn sm" data-a="kbName">名前を変える</button><span class="sub">イベント ${B.items.length} 件</span></div>${KBL.err?`<p class="note" style="color:#b91c1c">${esc(KBL.err)}</p>`:''}</div>`}
+Object.assign(ACT,{
+  kbPick:()=>{if(!window.showDirectoryPicker){alert('このブラウザではフォルダを選べません。Chrome か Edge で開いてください。');return false}
+    showDirectoryPicker({mode:'readwrite',id:'kunrenbuboard'}).then(h=>kbConnect(h,true)).then(()=>render()).catch(e=>{if(e.name!=='AbortError')kbToast(e.message)});return false},
+  kbRe:()=>{kbMeta.get('dir').then(h=>h&&kbConnect(h,true)).then(()=>render());return false},
+  kbOff:()=>{if(confirm('訓練部ボードのフォルダとつなぐのをやめますか。\n（イベントはこのPCに残ります）'))kbDisconnect();return false},
+  kbName:()=>{const n=prompt('訓練部ボードで使うあなたの名前',kbName());if(n&&n.trim()){try{localStorage.setItem('kbl.name',n.trim())}catch(_){}if(KBL.K){KBL.K.name=n.trim()}}}});
+setInterval(()=>{if(KBL.pending){const a=document.activeElement;if(!(a&&main.contains(a)&&a.matches('input,textarea,select'))){KBL.pending=false;rerender()}}},1500);
+async function kbBoot(){const h=await kbMeta.get('dir');if(!h)return;KBL.dirName=h.name;let p='prompt';try{p=await h.queryPermission({mode:'readwrite'})}catch(_){}if(p==='granted')await kbConnect(h,false);kbChip()}
+
 /* ===== 起動 ===== */
 if(!load()){S=blank();makeDummy();U.firstRun=true;save()}
 U.fy=fyOf(today());U.mfy=U.fy;
 render();
+kbBoot();
 </script>
 </body>
 </html>
